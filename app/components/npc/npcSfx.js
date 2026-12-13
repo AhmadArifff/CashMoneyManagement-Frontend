@@ -56,9 +56,41 @@ function tone(freqStart, freqEnd, durationSec, type = 'sine', gainPeak = 0.08, d
     gain.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + durationSec + 0.02);
-  } catch (_) {
-    // Abaikan jika browser memblokir autoplay audio
-  }
+  } catch (_) {}
+}
+
+function noiseBurst(durationSec = 0.25, gainPeak = 0.035) {
+  if (!getSfxEnabled()) return;
+  const ctx = getCtx();
+  if (!ctx) return;
+
+  try {
+    const bufferSize = Math.floor(ctx.sampleRate * durationSec);
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i += 1) {
+      data[i] = Math.random() * 2 - 1;
+    }
+
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 3200;
+
+    const gain = ctx.createGain();
+    const now = ctx.currentTime;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(gainPeak, now + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    noise.start(now);
+    noise.stop(now + durationSec + 0.02);
+  } catch (_) {}
 }
 
 export const npcSfx = {
@@ -92,5 +124,22 @@ export const npcSfx = {
     tone(420, 620, 0.1, 'sine', 0.05, 0);
     tone(620, 360, 0.12, 'sine', 0.05, 0.1);
     tone(360, 540, 0.12, 'sine', 0.05, 0.22);
+  },
+  chop() {
+    tone(310, 170, 0.06, 'triangle', 0.06, 0);
+    tone(330, 180, 0.06, 'triangle', 0.06, 0.16);
+    tone(300, 165, 0.06, 'triangle', 0.06, 0.32);
+  },
+  sizzle() {
+    noiseBurst(0.42, 0.04);
+  },
+  chomp() {
+    tone(360, 520, 0.07, 'sine', 0.06, 0);
+    tone(300, 460, 0.07, 'sine', 0.05, 0.13);
+  },
+  lullaby() {
+    tone(659.25, 659.25, 0.16, 'sine', 0.05, 0);
+    tone(523.25, 523.25, 0.16, 'sine', 0.05, 0.17);
+    tone(392.0, 392.0, 0.26, 'sine', 0.05, 0.34);
   },
 };

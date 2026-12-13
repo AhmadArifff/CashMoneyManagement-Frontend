@@ -1,7 +1,21 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import RiggedCharacterSvg from './RiggedCharacterSvg';
+import UniversalRigSvg from './characters/UniversalRigSvg';
+import {
+  CHARACTERS,
+  getCharacterById,
+  getStoredCharacterId,
+  setStoredCharacterId,
+  getStoredDuoConfig,
+  setStoredDuoConfig,
+} from './characters/characterRegistry';
+import { useNpcNeedsAi } from './engine/useNpcNeedsAi';
+import { useNpcLifeRoutine } from './engine/useNpcLifeRoutine';
+import KitchenStationSvg from './props/KitchenStationSvg';
+import BedStationSvg from './props/BedStationSvg';
+import NpcHudPanel from './ui/NpcHudPanel';
+import DuoPartnerNpc from './ui/DuoPartnerNpc';
 import NpcSkitOverlay from './NpcSkitOverlay';
 import { buildNpcMessageDeck, getDefaultNpcMood } from './npcDialogues';
 import {
@@ -83,7 +97,12 @@ export default function NpcCompanion() {
   });
 
   const [ready, setReady] = useState(false);
-  const [npcMode, setNpcMode] = useState('roam'); // 'roam' | 'dock' | 'sleep'
+  const [characterId, setCharacterId] = useState('faruq');
+  const [duoEnabled, setDuoEnabled] = useState(false);
+  const [partnerId, setPartnerId] = useState('alya');
+  const [activeView, setActiveView] = useState('dashboard');
+
+  const [npcMode, setNpcMode] = useState('roam');
   const [sfxOn, setSfxOn] = useState(false);
   const [pos, setPos] = useState({ x: 0, y: 0 });
   const [travelMs, setTravelMs] = useState(0);
@@ -103,6 +122,13 @@ export default function NpcCompanion() {
   const [isBlinking, setIsBlinking] = useState(false);
   const [isHopping, setIsHopping] = useState(false);
   const [sparkleTick, setSparkleTick] = useState(0);
+
+  const activeCharacter = getCharacterById(characterId);
+  const { needs, emotion, emotionMeta, boostNeeds, setForcedEmotion } = useNpcNeedsAi({
+    activeView,
+    pose,
+    snapshot,
+  });
 
   const refreshSnapshot = useCallback(() => {
     setSnapshot(readAppSnapshot());
@@ -154,6 +180,39 @@ export default function NpcCompanion() {
       setPose(landingPose);
     }, dur + 25);
   }, []);
+
+  const {
+    lifeStation,
+    routineRunning,
+    startLifeRoutine,
+    cancelLifeRoutine,
+  } = useNpcLifeRoutine({
+    getCharacter: () => getCharacterById(characterId),
+    onApplyStep: (step, isFirst) => {
+      anchorRef.current = null;
+      if (step.charPos) {
+        moveTo(step.charPos.x, step.charPos.y, step.pose || 'idle', {
+          instant: !isFirst,
+          forceFacing: step.facing || 'left',
+        });
+        if (!isFirst) {
+          setTravelMs(200);
+          setPos(step.charPos);
+          posRef.current = step.charPos;
+          setPose(step.pose || 'idle');
+          if (step.facing) setFacing(step.facing);
+        }
+      }
+      if (step.emotion) setForcedEmotion(step.emotion, step.duration + 250);
+      if (step.needsDelta) boostNeeds(step.needsDelta);
+      setSkitCaption(step.caption || '');
+      if (step.hop) triggerReaction(false);
+    },
+    onFinish: () => {
+      setSkitCaption('');
+      setPose('idle');
+    },
+  });
 
   const moveToDock = useCallback(
     (instant = false) => {
@@ -259,15 +318,16 @@ export default function NpcCompanion() {
         setSkitCaption('');
         setSkitRunning(false);
         setPose('idle');
+        boostNeeds({ mood: 6, energy: -4 });
       }, elapsed + 120);
       skitTimersRef.current.push(endTimer);
 
       return true;
     },
-    [cancelSkit, moveTo, snapshot, triggerReaction]
+    [boostNeeds, cancelSkit, moveTo, snapshot, triggerReaction]
   );
 
-  // Init mode, SFX preference, & initial placement
+  // Init state from localStorage
   useEffect(() => {
     if (typeof window === 'undefined') return;
     let initialMode = 'roam';
@@ -280,8 +340,14 @@ export default function NpcCompanion() {
       }
     } catch (_) {}
 
+    const savedChar = getStoredCharacterId();
+    const duoCfg = getStoredDuoConfig(savedChar);
+    setCharacterId(savedChar);
+    setDuoEnabled(duoCfg.enabled);
+    setPartnerId(duoCfg.partnerId);
     setNpcMode(initialMode);
     setSfxOn(getSfxEnabled());
+    setActiveView(getActiveViewName());
 
     const startDock = getDockPosition(window.innerWidth, window.innerHeight, NPC_BOX);
     posRef.current = startDock;
@@ -304,11 +370,13 @@ export default function NpcCompanion() {
     };
   }, [cancelSkit, refreshSnapshot, visitMenuWaypoint]);
 
-  // Listen to view changes, app sync, & theme changes
+  // Listen to view changes & app data sync
   useEffect(() => {
     const onViewChanged = (e) => {
       const viewName = e?.detail?.view || getActiveViewName();
+      setActiveView(viewName);
       cancelSkit(true);
+      cancelLifeRoutine();
       setBubbleOpen(false);
       refreshSnapshot();
       if (npcMode === 'roam') {
@@ -326,38 +394,50 @@ export default function NpcCompanion() {
       window.removeEventListener('cashmoney:sync', onSync);
       window.removeEventListener('cashmoney:theme-changed', onSync);
     };
-  }, [cancelSkit, npcMode, refreshSnapshot, visitMenuWaypoint]);
+  }, [cancelLifeRoutine, cancelSkit, npcMode, refreshSnapshot, visitMenuWaypoint]);
 
-  // Autonomous Patrol + Occasional Game Skit every 16s when idle in 'roam' mode
+  // Autonomous patrol + Life-Sim Needs Routine (Masak-Makan / Tidur) + Game Skit loop
   useEffect(() => {
     if (npcMode !== 'roam') return;
     let cycleCount = 0;
 
     const interval = setInterval(() => {
-      if (typeof window === 'undefined') return;
+      if (typeof window === 'undefined' || document.hidden) return;
       if (window.innerWidth < 768) return;
-      if (dragStateRef.current.active || bubbleOpen || isHovered || isDodging || skitRunning) return;
+      if (dragStateRef.current.active || bubbleOpen || isHovered || isDodging || skitRunning || routineRunning) return;
       if (isModalOrInputActive()) {
         if (anchorRef.current) moveToDock(false);
         return;
       }
 
       cycleCount += 1;
-      // Setiap siklus ke-2, Faruq melakukan adegan game interaktif (tarik grafik / dorong / lempar koin)!
+      const viewName = getActiveViewName();
+      const hour = new Date().getHours();
+
+      // 1. Jika mulai lapar (atau di menu Pengeluaran = habitat Dapur saat kenyang < 68) -> Masak & Makan!
+      if (needs.hunger <= 38 || (viewName === 'expenses' && needs.hunger < 68 && cycleCount % 2 === 1)) {
+        if (startLifeRoutine('cook_and_eat')) return;
+      }
+
+      // 2. Jika mengantuk (atau malam >= 22:00 / menu Laporan saat stamina < 62) -> Gelar Kasur & Tidur!
+      if (needs.energy <= 32 || ((hour >= 22 || viewName === 'reports') && needs.energy < 62 && cycleCount % 3 === 0)) {
+        if (startLifeRoutine('sleep_in_bed')) return;
+      }
+
+      // 3. Setiap siklus ke-2 lainnya -> Adegan game interaktif
       if (cycleCount % 2 === 0) {
         const started = runInteractiveSkit(true);
         if (started) return;
       }
 
-      const viewName = getActiveViewName();
       const nextIdx = anchorRef.current?.index !== undefined ? anchorRef.current.index + 1 : 0;
       visitMenuWaypoint(viewName, nextIdx);
     }, 16000);
 
     return () => clearInterval(interval);
-  }, [npcMode, bubbleOpen, isHovered, isDodging, skitRunning, moveToDock, runInteractiveSkit, visitMenuWaypoint]);
+  }, [npcMode, bubbleOpen, isHovered, isDodging, skitRunning, routineRunning, needs.hunger, needs.energy, moveToDock, runInteractiveSkit, startLifeRoutine, visitMenuWaypoint]);
 
-  // Keep anchored element synced on scroll & resize (and cancel skit immediately on scroll!)
+  // Keep anchored element synced on scroll & resize
   useEffect(() => {
     if (npcMode === 'sleep') return;
     let raf = 0;
@@ -365,9 +445,7 @@ export default function NpcCompanion() {
     const recalc = () => {
       raf = 0;
       if (dragStateRef.current.active) return;
-      if (skitTargetRef.current) {
-        cancelSkit(true);
-      }
+      if (skitTargetRef.current) cancelSkit(true);
 
       const vw = window.innerWidth;
       const vh = window.innerHeight;
@@ -408,7 +486,7 @@ export default function NpcCompanion() {
     };
   }, [cancelSkit, npcMode, moveToDock, visitMenuWaypoint]);
 
-  // Escape closes speech bubble
+  // Escape closes HUD bubble
   useEffect(() => {
     if (!bubbleOpen) return;
     const onKey = (e) => {
@@ -421,12 +499,12 @@ export default function NpcCompanion() {
   // Auto-blinking
   useEffect(() => {
     if (npcMode === 'sleep') return;
-    let blinkTimer;
-    let openTimer;
+    let b1;
+    let b2;
     const scheduleBlink = () => {
-      blinkTimer = setTimeout(() => {
+      b1 = setTimeout(() => {
         setIsBlinking(true);
-        openTimer = setTimeout(() => {
+        b2 = setTimeout(() => {
           setIsBlinking(false);
           scheduleBlink();
         }, 140);
@@ -434,12 +512,12 @@ export default function NpcCompanion() {
     };
     scheduleBlink();
     return () => {
-      clearTimeout(blinkTimer);
-      clearTimeout(openTimer);
+      clearTimeout(b1);
+      clearTimeout(b2);
     };
   }, [npcMode]);
 
-  // 60fps cursor tracking + Polite Dodge + Instant Restore when user aims at skit target
+  // 60fps cursor tracking + Polite Dodge + Instant Restore
   useEffect(() => {
     if (npcMode === 'sleep' || typeof window === 'undefined') return;
     const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
@@ -469,7 +547,6 @@ export default function NpcCompanion() {
         e.clientY >= rect.top &&
         e.clientY <= rect.bottom;
 
-      // Instant User-Interrupt: jika user menyentuh elemen yang sedang dimainkan Faruq, langsung pulihkan 0ms!
       const sTarget = skitTargetRef.current;
       if (sTarget && !pointerDirectlyOnNpc) {
         const sr = sTarget.getBoundingClientRect();
@@ -480,7 +557,6 @@ export default function NpcCompanion() {
         }
       }
 
-      // Polite Dodge untuk tombol kecil yang sedang dipegang
       const anc = anchorRef.current;
       if (
         npcMode === 'roam' &&
@@ -513,14 +589,9 @@ export default function NpcCompanion() {
       if (!prefersReduced) {
         currX += (targetX - currX) * 0.16;
         currY += (targetY - currY) * 0.16;
-
-        const px = (currX * 3.1).toFixed(2);
-        const py = (currY * 2.5).toFixed(2);
-        const tilt = (currX * 6).toFixed(2);
-
-        if (leftPupilRef.current) leftPupilRef.current.style.transform = `translate(${px}px, ${py}px)`;
-        if (rightPupilRef.current) rightPupilRef.current.style.transform = `translate(${px}px, ${py}px)`;
-        if (headRef.current) headRef.current.style.transform = `rotate(${tilt}deg)`;
+        if (leftPupilRef.current) leftPupilRef.current.style.transform = `translate(${(currX * 3.1).toFixed(2)}px, ${(currY * 2.5).toFixed(2)}px)`;
+        if (rightPupilRef.current) rightPupilRef.current.style.transform = `translate(${(currX * 3.1).toFixed(2)}px, ${(currY * 2.5).toFixed(2)}px)`;
+        if (headRef.current) headRef.current.style.transform = `rotate(${(currX * 6).toFixed(2)}deg)`;
       }
       rafId = requestAnimationFrame(tick);
     };
@@ -533,7 +604,6 @@ export default function NpcCompanion() {
     };
   }, [cancelSkit, npcMode, bubbleOpen, isDodging, skitRunning, moveTo]);
 
-  // Velocity Throw Bounce Physics on fast drag-release!
   function launchThrowBounce(initVx, initVy) {
     if (throwRafRef.current) cancelAnimationFrame(throwRafRef.current);
     let vx = Math.max(-28, Math.min(28, initVx));
@@ -553,7 +623,7 @@ export default function NpcCompanion() {
 
       x += vx;
       y += vy;
-      vy += 0.65; // gravitasi ringan
+      vy += 0.65;
       vx *= 0.94;
       vy *= 0.96;
 
@@ -578,9 +648,7 @@ export default function NpcCompanion() {
         bounced = true;
       }
 
-      if (bounced && Math.hypot(vx, vy) > 3) {
-        npcSfx.boing();
-      }
+      if (bounced && Math.hypot(vx, vy) > 3) npcSfx.boing();
 
       posRef.current = { x: Math.round(x), y: Math.round(y) };
       setPos(posRef.current);
@@ -591,7 +659,7 @@ export default function NpcCompanion() {
         throwRafRef.current = 0;
         const snapped = findNearestMagneticAnchor(posRef.current.x, posRef.current.y, vw, vh, NPC_BOX);
         if (snapped) {
-          anchorRef.current = { selector: null, el: snapped.el, pose: snapped.pose, rect: snapped.rect, hint: `Faruq mendarat di "${snapped.label}"!` };
+          anchorRef.current = { selector: null, el: snapped.el, pose: snapped.pose, rect: snapped.rect, hint: `${activeCharacter.name} mendarat di "${snapped.label}"!` };
           moveTo(snapped.x, snapped.y, snapped.pose);
         } else {
           setPose('idle');
@@ -603,7 +671,6 @@ export default function NpcCompanion() {
     throwRafRef.current = requestAnimationFrame(step);
   }
 
-  // Drag & Drop + Velocity Throw + Magnetic Snap + 3x Combo Poke Dizzy!
   function handlePointerDown(e) {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     if (e.target.closest('[data-npc-no-drag="true"]')) return;
@@ -612,9 +679,8 @@ export default function NpcCompanion() {
       cancelAnimationFrame(throwRafRef.current);
       throwRafRef.current = 0;
     }
-    if (skitRunning) {
-      cancelSkit(true);
-    }
+    if (skitRunning) cancelSkit(true);
+    if (routineRunning) cancelLifeRoutine();
 
     const now = performance.now();
     dragStateRef.current = {
@@ -666,7 +732,6 @@ export default function NpcCompanion() {
       dragStateRef.current.active = false;
 
       if (!ds.moved) {
-        // Cek Combo Poke 3x dalam 1.1 detik -> Faruq pusing lucu!
         const clickNow = Date.now();
         pokeTimesRef.current = pokeTimesRef.current.filter((t) => clickNow - t < 1100);
         pokeTimesRef.current.push(clickNow);
@@ -674,7 +739,7 @@ export default function NpcCompanion() {
         if (pokeTimesRef.current.length >= 3) {
           pokeTimesRef.current = [];
           setPose('dizzy');
-          setSkitCaption('Wuuuh... pusing nih diklik terus, hehehe!');
+          setSkitCaption(`${activeCharacter.name}: Wuuuh, pusing diklik terus hehehe!`);
           npcSfx.dizzy();
           setTimeout(() => {
             setPose('idle');
@@ -698,15 +763,12 @@ export default function NpcCompanion() {
       }
 
       setIsDragging(false);
-
-      // Jika dilempar cukup cepat -> jalankan fisika pantulan!
       const speed = Math.hypot(ds.vx, ds.vy);
       if (speed > 7.5 && window.innerWidth >= 768) {
         launchThrowBounce(ds.vx, ds.vy);
         return;
       }
 
-      // Drag pelan -> Magnetic Snap ke komponen terdekat!
       const snapped = findNearestMagneticAnchor(posRef.current.x, posRef.current.y, window.innerWidth, window.innerHeight, NPC_BOX);
       if (snapped) {
         anchorRef.current = {
@@ -714,7 +776,7 @@ export default function NpcCompanion() {
           el: snapped.el,
           pose: snapped.pose,
           rect: snapped.rect,
-          hint: `Faruq sedang berpegangan di "${snapped.label}".`,
+          hint: `${activeCharacter.name} sedang berpegangan di "${snapped.label}".`,
         };
         setStatusCaption(`Berpegangan di "${snapped.label}"`);
         moveTo(snapped.x, snapped.y, snapped.pose);
@@ -729,8 +791,41 @@ export default function NpcCompanion() {
     window.addEventListener('pointerup', onUp);
   }
 
+  function handleSelectCharacter(nextCharId) {
+    setCharacterId(nextCharId);
+    setStoredCharacterId(nextCharId);
+    if (partnerId === nextCharId) {
+      const alt = CHARACTERS.find((c) => c.id !== nextCharId)?.id || 'faruq';
+      setPartnerId(alt);
+      setStoredDuoConfig({ partnerId: alt });
+    }
+    const nextChar = getCharacterById(nextCharId);
+    setStatusCaption(nextChar.greeting);
+    triggerReaction(true);
+  }
+
+  function handleToggleDuo() {
+    const next = !duoEnabled;
+    let nextPartner = partnerId;
+    if (nextPartner === characterId) {
+      nextPartner = CHARACTERS.find((c) => c.id !== characterId)?.id || 'alya';
+      setPartnerId(nextPartner);
+    }
+    setDuoEnabled(next);
+    setStoredDuoConfig({ enabled: next, partnerId: nextPartner });
+    if (next) npcSfx.coin();
+  }
+
+  function handleSelectPartner(nextPartnerId) {
+    if (nextPartnerId === characterId) return;
+    setPartnerId(nextPartnerId);
+    setStoredDuoConfig({ partnerId: nextPartnerId });
+    npcSfx.boing();
+  }
+
   function changeMode(nextMode) {
     cancelSkit(true);
+    cancelLifeRoutine();
     setNpcMode(nextMode);
     setBubbleOpen(false);
     try {
@@ -806,8 +901,8 @@ export default function NpcCompanion() {
         <button
           type="button"
           onClick={() => changeMode('roam')}
-          title="Bangunkan Faruq (Asisten Keuangan)"
-          aria-label="Bangunkan Faruq Asisten Keuangan"
+          title={`Bangunkan ${activeCharacter.name}`}
+          aria-label={`Bangunkan ${activeCharacter.name}`}
           className="min-h-[44px] px-3 rounded-full flex items-center gap-2 text-xs font-bold shadow-lg transition hover:scale-105"
           style={{
             backgroundColor: 'var(--bg-surface)',
@@ -817,7 +912,7 @@ export default function NpcCompanion() {
           }}
         >
           <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: 'var(--accent-bg)' }} />
-          <span>Faruq</span>
+          <span>{activeCharacter.name}</span>
           <span className="font-mono text-[10px]" style={{ color: 'var(--text-muted)' }}>
             zZ
           </span>
@@ -831,12 +926,55 @@ export default function NpcCompanion() {
   const activeMood = bubbleOpen ? currentMessage?.mood || 'idle' : getDefaultNpcMood(snapshot);
 
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
-  const placeBubbleBelow = pos.y < 245;
-  const alignBubbleLeft = pos.x < vw * 0.42;
+  const isDesktop = vw >= 768;
+  const placeBubbleBelow = pos.y < 320;
+  const alignBubbleLeft = pos.x < vw * 0.44;
 
   return (
     <>
       <NpcSkitOverlay effect={skitEffect} />
+
+      {/* Stasiun Furnitur Life-Sim (Dapur Masak-Makan atau Ranjang Tidur) */}
+      {lifeStation && (
+        <div
+          data-npc-root="true"
+          onClick={() => {
+            if (lifeStation.hideCharacter) {
+              cancelLifeRoutine();
+              setSkitCaption(`${activeCharacter.name}: Eh, siap bangun! Ada yang bisa kubantu?`);
+              triggerReaction(true);
+              setTimeout(() => setSkitCaption(''), 2500);
+            }
+          }}
+          title={lifeStation.hideCharacter ? `Klik untuk membangunkan ${activeCharacter.name}` : undefined}
+          className={`fixed left-0 top-0 z-[29] ${lifeStation.hideCharacter ? 'pointer-events-auto cursor-pointer' : 'pointer-events-none'}`}
+          style={{
+            transform: `translate3d(${lifeStation.pos.x}px, ${lifeStation.pos.y}px, 0)`,
+            transition: 'transform 220ms ease',
+          }}
+        >
+          {lifeStation.type === 'kitchen' ? (
+            <KitchenStationSvg stage={lifeStation.stage} foodLabel={lifeStation.foodLabel} />
+          ) : (
+            <BedStationSvg characterId={characterId} stage={lifeStation.stage} />
+          )}
+        </div>
+      )}
+
+      {duoEnabled && isDesktop && (
+        <DuoPartnerNpc
+          partnerId={partnerId}
+          npcMode={npcMode}
+          onPromoteToPrimary={(newPrimaryId) => {
+            const oldPrimary = characterId;
+            setCharacterId(newPrimaryId);
+            setStoredCharacterId(newPrimaryId);
+            setPartnerId(oldPrimary);
+            setStoredDuoConfig({ partnerId: oldPrimary });
+            triggerReaction(true);
+          }}
+        />
+      )}
 
       <div
         ref={containerRef}
@@ -854,10 +992,9 @@ export default function NpcCompanion() {
           willChange: 'transform',
         }}
       >
-        {/* Mini Live Skit Caption (saat Faruq sedang beraksi mainin grafik / pusing) */}
         {!bubbleOpen && skitCaption && (
           <div
-            className={`npc-bubble-in pointer-events-none absolute w-[220px] max-w-[68vw] px-3 py-2 text-[11px] font-semibold leading-snug ${
+            className={`npc-bubble-in pointer-events-none absolute w-[225px] max-w-[68vw] px-3 py-2 text-[11px] font-semibold leading-snug ${
               placeBubbleBelow ? 'top-[calc(100%+6px)]' : 'bottom-[calc(100%+6px)]'
             } ${alignBubbleLeft ? 'left-0' : 'right-0'}`}
             style={{
@@ -872,143 +1009,55 @@ export default function NpcCompanion() {
           </div>
         )}
 
-        {/* Full Interactive Speech Bubble */}
         {bubbleOpen && currentMessage && (
-          <div
-            className={`npc-bubble-in pointer-events-auto absolute w-[290px] sm:w-[320px] max-w-[calc(100vw-24px)] p-4 space-y-3 ${
-              placeBubbleBelow ? 'top-[calc(100%+8px)]' : 'bottom-[calc(100%+8px)]'
-            } ${alignBubbleLeft ? 'left-0' : 'right-0'}`}
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              color: 'var(--text-primary)',
-              border: 'var(--border-width, 1px) solid var(--border-strong)',
-              borderRadius: 'var(--radius-card, 16px)',
-              boxShadow: 'var(--shadow-card, 0 18px 40px -12px rgba(2, 6, 23, 0.55))',
+          <NpcHudPanel
+            characterId={characterId}
+            onSelectCharacter={handleSelectCharacter}
+            duoEnabled={duoEnabled}
+            partnerId={partnerId}
+            onToggleDuo={handleToggleDuo}
+            onSelectPartner={handleSelectPartner}
+            needs={needs}
+            emotion={emotion}
+            emotionMeta={emotionMeta}
+            onStartCookAndEat={() => {
+              setBubbleOpen(false);
+              cancelSkit(true);
+              startLifeRoutine('cook_and_eat');
             }}
-            role="status"
-            aria-live="polite"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span
-                className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider"
-                style={{
-                  backgroundColor: 'var(--accent-soft-bg)',
-                  color: 'var(--accent-soft-fg)',
-                }}
-              >
-                {currentMessage.badge}
-              </span>
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={toggleSfx}
-                  title={sfxOn ? 'Matikan efek suara game' : 'Aktifkan efek suara game'}
-                  className="px-2 py-1 rounded-lg text-[10.5px] font-bold transition"
-                  style={{
-                    backgroundColor: sfxOn ? 'var(--accent-soft-bg)' : 'var(--bg-elevated)',
-                    color: sfxOn ? 'var(--accent-soft-fg)' : 'var(--text-muted)',
-                  }}
-                >
-                  {sfxOn ? 'Suara ON' : 'Suara OFF'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setBubbleOpen(false)}
-                  aria-label="Tutup dialog Faruq"
-                  className="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold transition"
-                  style={{
-                    backgroundColor: 'var(--bg-elevated)',
-                    color: 'var(--text-secondary)',
-                  }}
-                >
-                  ✕
-                </button>
-              </div>
-            </div>
-
-            <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-              {messageIdx === 0 && statusCaption ? statusCaption : currentMessage.text}
-            </p>
-
-            {/* Tombol Ajak Main (Trigger Skit Game Instan!) */}
-            {vw >= 768 && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (npcMode !== 'roam') changeMode('roam');
-                  setTimeout(() => runInteractiveSkit(true), 60);
-                }}
-                className="w-full min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1.5"
-                style={{
-                  backgroundColor: 'var(--accent-soft-bg)',
-                  color: 'var(--accent-soft-fg)',
-                  border: '1px solid var(--accent-bg)',
-                }}
-              >
-                <span>Ajak Main Komponen / Grafik!</span>
-              </button>
-            )}
-
-            {/* Saklar 3 Mode NPC */}
-            <div
-              className="grid grid-cols-3 gap-1 p-1 rounded-xl text-[10.5px] font-bold"
-              style={{ backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-color)' }}
-            >
-              {[
-                { id: 'roam', label: 'Jalan Bebas' },
-                { id: 'dock', label: 'Di Pojok' },
-                { id: 'sleep', label: 'Tidurkan' },
-              ].map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => changeMode(m.id)}
-                  className="py-1.5 px-1 rounded-lg transition"
-                  style={
-                    npcMode === m.id
-                      ? { backgroundColor: 'var(--accent-bg)', color: 'var(--accent-fg)' }
-                      : { color: 'var(--text-muted)' }
-                  }
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {currentMessage.primaryAction && (
-                <button
-                  type="button"
-                  onClick={() => runAction(currentMessage.primaryAction)}
-                  className="flex-1 min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-bold transition"
-                  style={{
-                    backgroundColor: 'var(--accent-bg)',
-                    color: 'var(--accent-fg)',
-                  }}
-                >
-                  {currentMessage.primaryAction.label}
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  triggerReaction(true);
-                  setMessageIdx((prev) => (prev + 1) % deck.length);
-                }}
-                className="min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold transition"
-                style={{
-                  backgroundColor: 'var(--bg-elevated)',
-                  color: 'var(--text-primary)',
-                  border: '1px solid var(--border-color)',
-                }}
-              >
-                Lainnya
-              </button>
-            </div>
-          </div>
+            onStartSleepInBed={() => {
+              setBubbleOpen(false);
+              cancelSkit(true);
+              startLifeRoutine('sleep_in_bed');
+            }}
+            onCycleEmotion={(nextEm) => {
+              setForcedEmotion(nextEm, 6000);
+              npcSfx.boing();
+            }}
+            currentMessage={currentMessage}
+            statusCaption={statusCaption}
+            messageIdx={messageIdx}
+            sfxOn={sfxOn}
+            onToggleSfx={toggleSfx}
+            npcMode={npcMode}
+            onChangeMode={changeMode}
+            onPlaySkit={() => {
+              cancelLifeRoutine();
+              if (npcMode !== 'roam') changeMode('roam');
+              setTimeout(() => runInteractiveSkit(true), 60);
+            }}
+            onPrimaryAction={runAction}
+            onNextMessage={() => {
+              triggerReaction(true);
+              setMessageIdx((prev) => (prev + 1) % deck.length);
+            }}
+            onClose={() => setBubbleOpen(false)}
+            isDesktop={isDesktop}
+            placeBubbleBelow={placeBubbleBelow}
+            alignBubbleLeft={alignBubbleLeft}
+          />
         )}
 
-        {/* Draggable, Throwable & Clickable Character */}
         <div
           onPointerDown={handlePointerDown}
           onMouseEnter={() => setIsHovered(true)}
@@ -1023,17 +1072,19 @@ export default function NpcCompanion() {
               setBubbleOpen((v) => !v);
             }
           }}
-          aria-label="Faruq asisten keuangan interaktif. Klik untuk dialog, klik 3x untuk poke, atau seret dan lempar."
-          title="Klik untuk dialog & Ajak Main, klik 3x cepat untuk menggelitik, atau seret/lempar!"
-          className={`pointer-events-auto relative flex flex-col items-center touch-none focus:outline-none focus-visible:ring-2 rounded-2xl ${
+          aria-label={`${activeCharacter.name} (${activeCharacter.role}). Klik untuk panel karakter & emosi, atau seret dan lempar.`}
+          title={`Klik ${activeCharacter.name} untuk ganti karakter, cek mood, atau ajak main!`}
+          className={`${lifeStation?.hideCharacter ? 'opacity-0 pointer-events-none' : 'pointer-events-auto'} relative flex flex-col items-center touch-none focus:outline-none focus-visible:ring-2 rounded-2xl ${
             isDragging ? 'cursor-grabbing scale-105' : 'cursor-grab'
           }`}
         >
-          <RiggedCharacterSvg
+          <UniversalRigSvg
+            characterId={characterId}
             headRef={headRef}
             leftPupilRef={leftPupilRef}
             rightPupilRef={rightPupilRef}
             mood={activeMood}
+            emotion={emotion}
             pose={pose}
             facing={facing}
             isHovered={isHovered}
@@ -1051,15 +1102,15 @@ export default function NpcCompanion() {
               border: '1px solid var(--border-strong)',
             }}
           >
-            <span>Faruq</span>
+            <span>{activeCharacter.name}</span>
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 changeMode('sleep');
               }}
-              title="Tidurkan Faruq"
-              aria-label="Tidurkan Faruq"
+              title={`Tidurkan ${activeCharacter.name}`}
+              aria-label={`Tidurkan ${activeCharacter.name}`}
               className="opacity-70 hover:opacity-100 leading-none"
             >
               ✕
