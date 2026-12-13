@@ -275,6 +275,7 @@ export default function CharityView() {
 
           <button
             type="button"
+            data-npc-anchor="charity-add"
             onClick={() => {
               setTxInitialData({ type: 'sedekah', period_month: periodMonth });
               setTxModalOpen(true);
@@ -312,7 +313,7 @@ export default function CharityView() {
       {/* 3 Kartu Utama: Zakat Penghasilan, Target Sedekah Bulanan, Zakat Maal */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-5">
         {/* Kartu 1: Zakat Penghasilan */}
-        <div className="rounded-2xl border border-slate-800/90 bg-slate-900/90 p-5 shadow-xl flex flex-col justify-between space-y-4">
+        <div data-npc-anchor="zakat-card" className="rounded-2xl border border-slate-800/90 bg-slate-900/90 p-5 shadow-xl flex flex-col justify-between space-y-4">
           <div className="space-y-3">
             <div className="flex items-start justify-between gap-2">
               <div>
@@ -494,7 +495,7 @@ export default function CharityView() {
       </div>
 
       {/* Alokasi Tujuan / Penerima Sedekah */}
-      <div className="rounded-2xl border border-slate-800/90 bg-slate-900/85 p-5 shadow-xl space-y-4">
+      <div data-npc-anchor="charity-targets" className="rounded-2xl border border-slate-800/90 bg-slate-900/85 p-5 shadow-xl space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3.5">
           <div>
             <h2 className="font-display text-base font-bold text-white">

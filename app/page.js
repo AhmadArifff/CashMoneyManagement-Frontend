@@ -988,6 +988,9 @@ export default function Home({ initialView = 'landing' }) {
           });
           window.scrollTo({ top: 0, behavior: 'instant' });
           if (view === 'reports') this.renderReports();
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('cashmoney:view-changed', { detail: { view } }));
+          }
           if (main) {
             main.style.opacity = '1';
           }

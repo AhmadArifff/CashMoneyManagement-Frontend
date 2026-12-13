@@ -56,6 +56,66 @@
   }
 }
 
+@keyframes npcWalkBob {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-4px) rotate(2deg);
+  }
+}
+
+@keyframes npcLegStepL {
+  0%,
+  100% {
+    transform: translate(0px, 0px) rotate(0deg);
+  }
+  50% {
+    transform: translate(4px, -3px) rotate(-14deg);
+  }
+}
+
+@keyframes npcLegStepR {
+  0%,
+  100% {
+    transform: translate(4px, -3px) rotate(-14deg);
+  }
+  50% {
+    transform: translate(-3px, 0px) rotate(12deg);
+  }
+}
+
+@keyframes npcPerchSwing {
+  0%,
+  100% {
+    transform: rotate(-7deg);
+  }
+  50% {
+    transform: rotate(8deg);
+  }
+}
+
+@keyframes npcDangle {
+  0%,
+  100% {
+    transform: rotate(-9deg);
+  }
+  50% {
+    transform: rotate(9deg);
+  }
+}
+
+@keyframes npcClingPeek {
+  0%,
+  100% {
+    transform: translateX(0px);
+  }
+  50% {
+    transform: translateX(2px);
+  }
+}
+
 @keyframes npcSparklePop {
   0% {
     opacity: 0;
@@ -86,6 +146,39 @@
   animation: npcBreathe 3.4s ease-in-out infinite;
 }
 
+.npc-walk-bob {
+  animation: npcWalkBob 0.34s ease-in-out infinite;
+}
+
+.npc-leg-l {
+  transform-origin: 48px 118px;
+  animation: npcLegStepL 0.34s ease-in-out infinite;
+}
+
+.npc-leg-r {
+  transform-origin: 72px 118px;
+  animation: npcLegStepR 0.34s ease-in-out infinite;
+}
+
+.npc-perch-swing-l {
+  transform-origin: 48px 115px;
+  animation: npcPerchSwing 2.1s ease-in-out infinite;
+}
+
+.npc-perch-swing-r {
+  transform-origin: 72px 115px;
+  animation: npcPerchSwing 2.1s ease-in-out 0.35s infinite;
+}
+
+.npc-dangle {
+  transform-origin: 60px 30px;
+  animation: npcDangle 0.48s ease-in-out infinite;
+}
+
+.npc-cling-peek {
+  animation: npcClingPeek 2.6s ease-in-out infinite;
+}
+
 .npc-coin-float {
   transform-origin: 99px 70px;
   animation: npcCoinFloat 2.8s ease-in-out infinite;
@@ -110,6 +203,13 @@
 
 @media (prefers-reduced-motion: reduce) {
   .npc-breathe,
+  .npc-walk-bob,
+  .npc-leg-l,
+  .npc-leg-r,
+  .npc-perch-swing-l,
+  .npc-perch-swing-r,
+  .npc-dangle,
+  .npc-cling-peek,
   .npc-coin-float,
   .npc-arm-wave,
   .npc-hop,
