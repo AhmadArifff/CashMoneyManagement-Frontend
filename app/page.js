@@ -8,6 +8,7 @@ import { jsPDF } from 'jspdf';
 import LandingPage from './components/LandingPage';
 import CharityView from './components/charity/CharityView';
 import ThemeTriggerButton from './components/theme/ThemeTriggerButton';
+import NpcCompanion from './components/npc/NpcCompanion';
 import { getThemeChartTokens, getThemeById, getStoredThemeId, applyTheme, isValidThemeId } from './lib/themeRegistry';
 
 Chart.register(...registerables);
@@ -4410,6 +4411,9 @@ export default function Home({ initialView = 'landing' }) {
 
     </main>
   </div>
+
+  {/* ============ INTERACTIVE NPC COMPANION ============ */}
+  <NpcCompanion />
 
   {/* ============ MOBILE BOTTOM NAV ============ */}
   <nav id="mobileBottomNav" className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-slate-900/95 backdrop-blur-xl border-t border-slate-800 flex items-stretch h-16 px-1">

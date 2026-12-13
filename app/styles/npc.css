@@ -1,0 +1,121 @@
+/* ============================================================================
+   NPC Interactive Companion Animations (60fps GPU-friendly + Reduced Motion)
+   ============================================================================ */
+
+@keyframes npcBreathe {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
+@keyframes npcCoinFloat {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(-4deg);
+  }
+  50% {
+    transform: translateY(-4.5px) rotate(5deg);
+  }
+}
+
+@keyframes npcWaveArm {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-20deg);
+  }
+  50% {
+    transform: rotate(8deg);
+  }
+  75% {
+    transform: rotate(-16deg);
+  }
+}
+
+@keyframes npcHop {
+  0% {
+    transform: translateY(0) scale(1, 1);
+  }
+  22% {
+    transform: translateY(3px) scale(1.06, 0.94);
+  }
+  55% {
+    transform: translateY(-11px) scale(0.96, 1.05);
+  }
+  82% {
+    transform: translateY(2px) scale(1.03, 0.97);
+  }
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+}
+
+@keyframes npcSparklePop {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.4);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(var(--sx, 0px), var(--sy, -10px)) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--sx, 0px) * 1.8), calc(var(--sy, -10px) * 2.2)) scale(0.5);
+  }
+}
+
+@keyframes npcBubbleIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.npc-breathe {
+  animation: npcBreathe 3.4s ease-in-out infinite;
+}
+
+.npc-coin-float {
+  transform-origin: 99px 70px;
+  animation: npcCoinFloat 2.8s ease-in-out infinite;
+}
+
+.npc-arm-wave {
+  transform-origin: 83px 82px;
+  animation: npcWaveArm 0.72s ease-in-out infinite;
+}
+
+.npc-hop {
+  animation: npcHop 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.npc-sparkle {
+  animation: npcSparklePop 0.65s ease-out forwards;
+}
+
+.npc-bubble-in {
+  animation: npcBubbleIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .npc-breathe,
+  .npc-coin-float,
+  .npc-arm-wave,
+  .npc-hop,
+  .npc-sparkle,
+  .npc-bubble-in {
+    animation: none !important;
+    transition: none !important;
+  }
+}

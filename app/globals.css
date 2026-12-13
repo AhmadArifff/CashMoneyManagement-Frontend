@@ -2,6 +2,7 @@
 @import 'flatpickr/dist/flatpickr.min.css';
 @import './styles/themes.css';
 @import './styles/theme-bridge.css';
+@import './styles/npc.css';
 
 @tailwind base;
 @tailwind components;
