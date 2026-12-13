@@ -1,0 +1,246 @@
+/* ============================================================================
+   2-Layer Legacy Tailwind Token Bridge (Grandfather + Boy Scout)
+   Memetakan kelas slate/warna lama di app/page.js & komponen ke CSS Variables
+   aktif agar seluruh 10 tema (5 Gelap + 5 Terang) konsisten & lulus WCAG AA.
+   ============================================================================ */
+
+/* Global surface & typography inheritance */
+#app {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  transition: background-color var(--transition-speed) ease, color var(--transition-speed) ease;
+}
+
+#app header {
+  background-color: var(--bg-header) !important;
+  border-color: var(--border-color) !important;
+}
+
+#app #appSidebar,
+#app #mobileBottomNav {
+  background-color: var(--bg-surface) !important;
+  border-color: var(--border-color) !important;
+}
+
+#app #appMain {
+  background-color: var(--bg-canvas) !important;
+}
+
+/* Surface mapping across all 10 themes */
+#app .bg-slate-950,
+#app .bg-slate-950\/80,
+#app .bg-slate-950\/90,
+#app .bg-slate-950\/75,
+#app .bg-slate-950\/70,
+#app .bg-slate-950\/60,
+#app .bg-slate-950\/40,
+.modal-backdrop .bg-slate-950,
+.modal-backdrop .bg-slate-950\/80,
+[role='dialog'] .bg-slate-950,
+[role='dialog'] .bg-slate-950\/70,
+[role='dialog'] .bg-slate-950\/60 {
+  background-color: var(--bg-input) !important;
+}
+
+#app .bg-slate-900,
+#app .bg-slate-900\/95,
+#app .bg-slate-900\/90,
+#app .bg-slate-900\/85,
+#app .bg-slate-900\/80,
+.modal-backdrop .bg-slate-900,
+.modal-backdrop .bg-slate-900\/95,
+[role='dialog'] .bg-slate-900,
+[role='dialog'] .bg-slate-900\/95 {
+  background-color: var(--bg-surface) !important;
+}
+
+#app .bg-slate-800,
+#app .bg-slate-800\/90,
+#app .bg-slate-800\/80,
+#app .bg-slate-800\/60,
+.modal-backdrop .bg-slate-800,
+.modal-backdrop .bg-slate-800\/80,
+.modal-backdrop .bg-slate-800\/60,
+[role='dialog'] .bg-slate-800,
+[role='dialog'] .bg-slate-800\/80 {
+  background-color: var(--bg-elevated) !important;
+}
+
+/* Border & radius geometry adaptation */
+#app .border-slate-800,
+#app .border-slate-800\/90,
+#app .border-slate-800\/80,
+#app .border-slate-800\/70,
+#app .border-slate-800\/60,
+#app .border-slate-700,
+#app .border-slate-700\/80,
+#app .border-slate-700\/60,
+.modal-backdrop .border-slate-800,
+.modal-backdrop .border-slate-700,
+.modal-backdrop .border-slate-700\/80,
+[role='dialog'] .border-slate-800,
+[role='dialog'] .border-slate-700,
+[role='dialog'] .border-slate-700\/80 {
+  border-color: var(--border-color) !important;
+}
+
+#app .rounded-2xl {
+  border-radius: var(--radius-card);
+}
+
+#app .rounded-xl {
+  border-radius: var(--radius-control);
+}
+
+/* Tactile workbench border & hard offset shadow on cards & controls */
+[data-theme='tactile-workbench'] #app section .rounded-2xl,
+[data-theme='tactile-workbench'] #app header button,
+[data-theme='tactile-workbench'] [role='dialog'] > div {
+  border-width: var(--border-width) !important;
+  border-color: var(--border-color) !important;
+  box-shadow: var(--shadow-card) !important;
+}
+
+/* Obsidian sharp terminal cards without diffuse shadows */
+[data-theme='obsidian-terminal'] #app section .rounded-2xl {
+  box-shadow: none !important;
+}
+
+/* Text color mapping */
+#app .text-slate-100,
+#app .text-slate-200,
+.modal-backdrop .text-slate-100,
+.modal-backdrop .text-slate-200,
+[role='dialog'] .text-slate-100,
+[role='dialog'] .text-slate-200 {
+  color: var(--text-secondary) !important;
+}
+
+#app .text-slate-300,
+.modal-backdrop .text-slate-300,
+[role='dialog'] .text-slate-300 {
+  color: var(--text-secondary) !important;
+}
+
+#app .text-slate-400,
+#app .text-slate-500,
+.modal-backdrop .text-slate-400,
+[role='dialog'] .text-slate-400 {
+  color: var(--text-muted) !important;
+}
+
+/* Light-mode specific text-white, gradient cards, and semantic color contrast guard */
+[data-theme-mode='light'] #app .text-white:not(.nav-link.active):not(.tab-pill.active):not(.bg-rose-600):not(.from-rose-600):not(.bg-teal-700):not([data-preserve-white='true']),
+[data-theme-mode='light'] .modal-backdrop .text-white:not([data-preserve-white='true']),
+[data-theme-mode='light'] [role='dialog'] .text-white:not([data-preserve-white='true']) {
+  color: var(--text-primary) !important;
+}
+
+/* Keep white text inside solid dark/danger CTA buttons in light mode */
+[data-theme-mode='light'] #exportPdfBtn,
+[data-theme-mode='light'] #alertDot {
+  color: #ffffff !important;
+}
+
+/* Remap dark gradient hero/balance cards in light mode so they stay crisp & readable */
+[data-theme-mode='light'] #app .from-teal-950\/80,
+[data-theme-mode='light'] #app .from-teal-950\/90,
+[data-theme-mode='light'] #app .from-emerald-950\/50,
+[data-theme-mode='light'] #app .from-emerald-950\/40,
+[data-theme-mode='light'] #app .from-rose-950\/80 {
+  background-image: none !important;
+  background-color: var(--bg-surface) !important;
+}
+
+[data-theme-mode='light'] #app #sumBalanceCard {
+  border-color: var(--accent-bg) !important;
+  background-color: var(--bg-surface) !important;
+}
+
+/* Semantic financial colors in Light Mode (WCAG AA >= 4.5:1 on white/cream surfaces) */
+[data-theme-mode='light'] #app .text-emerald-400,
+[data-theme-mode='light'] #app .text-emerald-300,
+[data-theme-mode='light'] #app .text-emerald-200,
+[data-theme-mode='light'] [role='dialog'] .text-emerald-300,
+[data-theme-mode='light'] [role='dialog'] .text-emerald-400 {
+  color: var(--fin-income) !important;
+}
+
+[data-theme-mode='light'] #app .text-teal-400,
+[data-theme-mode='light'] #app .text-teal-300,
+[data-theme-mode='light'] #app .text-teal-200,
+[data-theme-mode='light'] [role='dialog'] .text-teal-400,
+[data-theme-mode='light'] [role='dialog'] .text-teal-300,
+[data-theme-mode='light'] [role='dialog'] .text-teal-200 {
+  color: var(--accent-bg) !important;
+}
+
+[data-theme-mode='light'] #app .text-rose-400,
+[data-theme-mode='light'] #app .text-rose-300,
+[data-theme-mode='light'] [role='dialog'] .text-rose-400,
+[data-theme-mode='light'] [role='dialog'] .text-rose-300 {
+  color: var(--fin-expense) !important;
+}
+
+[data-theme-mode='light'] #app .text-amber-400,
+[data-theme-mode='light'] #app .text-amber-300,
+[data-theme-mode='light'] #app .text-amber-200,
+[data-theme-mode='light'] [role='dialog'] .text-amber-400,
+[data-theme-mode='light'] [role='dialog'] .text-amber-300 {
+  color: var(--fin-allocation) !important;
+}
+
+[data-theme-mode='light'] #app .text-sky-400,
+[data-theme-mode='light'] #app .text-sky-300,
+[data-theme-mode='light'] #app .text-sky-200 {
+  color: #0369a1 !important;
+}
+
+/* Primary accent CTA buttons adapt cleanly to active theme accent */
+#app #quickAddBtn,
+#app .cm-btn-accent {
+  background-image: none !important;
+  background-color: var(--accent-bg) !important;
+  color: var(--accent-fg) !important;
+  box-shadow: var(--shadow-btn) !important;
+}
+
+#app #quickAddBtn:hover,
+#app .cm-btn-accent:hover {
+  background-color: var(--accent-hover) !important;
+}
+
+/* Soft hover rows on tables & menus */
+#app .hover\:bg-slate-800\/60:hover,
+#app .hover\:bg-slate-800\/50:hover,
+#app .hover\:bg-slate-800\/40:hover,
+#app .hover\:bg-slate-800:hover,
+#app .hover\:bg-slate-900\/80:hover,
+#app .hover\:bg-slate-900\/60:hover {
+  background-color: var(--bg-elevated) !important;
+}
+
+/* Inputs & selects inside appShell */
+#app input,
+#app select,
+#app textarea,
+.modal-backdrop input,
+.modal-backdrop select,
+.modal-backdrop textarea,
+[role='dialog'] input,
+[role='dialog'] select,
+[role='dialog'] textarea {
+  color: var(--text-primary);
+}
+
+/* Date picker icon contrast */
+[data-theme-mode='light'] input[type='date']::-webkit-calendar-picker-indicator,
+[data-theme-mode='light'] input[type='month']::-webkit-calendar-picker-indicator {
+  filter: none !important;
+}
+
+[data-theme-mode='dark'] input[type='date']::-webkit-calendar-picker-indicator,
+[data-theme-mode='dark'] input[type='month']::-webkit-calendar-picker-indicator {
+  filter: invert(80%) sepia(10%) saturate(200%);
+}

@@ -1,0 +1,450 @@
+/* ============================================================================
+   CashMoneyManagement - 10-Theme Multi-Studio System (5 Dimensions)
+   SSOT: .agents/DESIGN.md
+   ============================================================================ */
+
+/* 1. Emerald Vault (Default - Dark Pro Console) */
+:root,
+[data-theme='emerald-vault'] {
+  --bg-canvas: #0b1120;
+  --bg-surface: #0f172a;
+  --bg-elevated: #1e293b;
+  --bg-input: #0b1120;
+  --bg-header: rgba(15, 23, 42, 0.92);
+  --bg-overlay: rgba(2, 6, 23, 0.8);
+
+  --border-color: #1e293b;
+  --border-strong: #334155;
+  --border-width: 1px;
+  --radius-card: 16px;
+  --radius-control: 12px;
+  --shadow-card: 0 12px 28px -12px rgba(2, 6, 23, 0.55);
+  --shadow-btn: 0 6px 18px -6px rgba(16, 185, 129, 0.28);
+
+  --text-primary: #f8fafc;
+  --text-secondary: #e2e8f0;
+  --text-muted: #94a3b8;
+
+  --accent-bg: #10b981;
+  --accent-hover: #059669;
+  --accent-fg: #042419;
+  --accent-soft-bg: rgba(16, 185, 129, 0.16);
+  --accent-soft-fg: #6ee7b7;
+
+  --fin-income: #34d399;
+  --fin-expense: #fb7185;
+  --fin-allocation: #fbbf24;
+  --fin-charity: #2dd4bf;
+
+  --font-display: 'Sora', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  --transition-speed: 150ms;
+}
+
+/* 2. Obsidian Terminal (Pro Console - Compact Rail) */
+[data-theme='obsidian-terminal'] {
+  --bg-canvas: #0d0f12;
+  --bg-surface: #151921;
+  --bg-elevated: #1c222d;
+  --bg-input: #0f131a;
+  --bg-header: rgba(21, 25, 33, 0.96);
+  --bg-overlay: rgba(8, 10, 14, 0.84);
+
+  --border-color: #2a3241;
+  --border-strong: #3b465b;
+  --border-width: 1px;
+  --radius-card: 6px;
+  --radius-control: 4px;
+  --shadow-card: none;
+  --shadow-btn: none;
+
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+
+  --accent-bg: #14b8a6;
+  --accent-hover: #0d9488;
+  --accent-fg: #04241f;
+  --accent-soft-bg: rgba(20, 184, 166, 0.15);
+  --accent-soft-fg: #5eead4;
+
+  --fin-income: #34d399;
+  --fin-expense: #fb7185;
+  --fin-allocation: #fbbf24;
+  --fin-charity: #2dd4bf;
+
+  --font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  --transition-speed: 120ms;
+}
+
+/* 3. Midnight Gold (Private Banking / Syariah Luxury) */
+[data-theme='midnight-gold'] {
+  --bg-canvas: #11100e;
+  --bg-surface: #1a1815;
+  --bg-elevated: #24211c;
+  --bg-input: #14120f;
+  --bg-header: rgba(26, 24, 21, 0.94);
+  --bg-overlay: rgba(10, 9, 7, 0.84);
+
+  --border-color: #322d25;
+  --border-strong: #4a4134;
+  --border-width: 1px;
+  --radius-card: 12px;
+  --radius-control: 10px;
+  --shadow-card: 0 14px 32px -16px rgba(0, 0, 0, 0.7);
+  --shadow-btn: 0 6px 18px -6px rgba(212, 175, 55, 0.25);
+
+  --text-primary: #f7f4ed;
+  --text-secondary: #e2dcd0;
+  --text-muted: #b5ada0;
+
+  --accent-bg: #d4af37;
+  --accent-hover: #b89427;
+  --accent-fg: #14120c;
+  --accent-soft-bg: rgba(212, 175, 55, 0.16);
+  --accent-soft-fg: #f3d778;
+
+  --fin-income: #4ade80;
+  --fin-expense: #fda4af;
+  --fin-allocation: #f3d778;
+  --fin-charity: #5eead4;
+
+  --font-display: 'Newsreader', Georgia, serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  --transition-speed: 180ms;
+}
+
+/* 4. Daylight Editorial (Warm Paper & Magazine Desk) */
+[data-theme='daylight-editorial'] {
+  --bg-canvas: #f6f3ec;
+  --bg-surface: #ffffff;
+  --bg-elevated: #efeae0;
+  --bg-input: #fcfbf8;
+  --bg-header: rgba(246, 243, 236, 0.94);
+  --bg-overlay: rgba(24, 24, 27, 0.55);
+
+  --border-color: #d6cec0;
+  --border-strong: #9f9584;
+  --border-width: 1px;
+  --radius-card: 4px;
+  --radius-control: 4px;
+  --shadow-card: 0 1px 2px rgba(24, 24, 27, 0.05);
+  --shadow-btn: none;
+
+  --text-primary: #18181b;
+  --text-secondary: #27272a;
+  --text-muted: #57534e;
+
+  --accent-bg: #c2410c;
+  --accent-hover: #9a3412;
+  --accent-fg: #ffffff;
+  --accent-soft-bg: #ffedd5;
+  --accent-soft-fg: #9a3412;
+
+  --fin-income: #15803d;
+  --fin-expense: #be123c;
+  --fin-allocation: #b45309;
+  --fin-charity: #0f766e;
+
+  --font-display: 'Newsreader', Georgia, serif;
+  --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  --transition-speed: 200ms;
+}
+
+/* 5. Swiss Banking (Minimalist Clean White) */
+[data-theme='swiss-banking'] {
+  --bg-canvas: #f8fafc;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f1f5f9;
+  --bg-input: #ffffff;
+  --bg-header: rgba(255, 255, 255, 0.94);
+  --bg-overlay: rgba(15, 23, 42, 0.52);
+
+  --border-color: #cbd5e1;
+  --border-strong: #94a3b8;
+  --border-width: 1px;
+  --radius-card: 8px;
+  --radius-control: 8px;
+  --shadow-card: 0 2px 10px -4px rgba(15, 23, 42, 0.08);
+  --shadow-btn: 0 4px 12px -4px rgba(15, 118, 110, 0.25);
+
+  --text-primary: #0f172a;
+  --text-secondary: #1e293b;
+  --text-muted: #475569;
+
+  --accent-bg: #0f766e;
+  --accent-hover: #115e59;
+  --accent-fg: #ffffff;
+  --accent-soft-bg: #ccfbf1;
+  --accent-soft-fg: #115e59;
+
+  --fin-income: #15803d;
+  --fin-expense: #be123c;
+  --fin-allocation: #b45309;
+  --fin-charity: #0f766e;
+
+  --font-display: 'Inter', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  --transition-speed: 140ms;
+}
+
+/* 6. Matcha Ledger (Kakeibo Calm Organic Light) */
+[data-theme='matcha-ledger'] {
+  --bg-canvas: #f2f6f3;
+  --bg-surface: #fcfdfc;
+  --bg-elevated: #e6efe8;
+  --bg-input: #ffffff;
+  --bg-header: rgba(252, 253, 252, 0.94);
+  --bg-overlay: rgba(19, 34, 25, 0.5);
+
+  --border-color: #c9d8cd;
+  --border-strong: #96b09d;
+  --border-width: 1px;
+  --radius-card: 16px;
+  --radius-control: 12px;
+  --shadow-card: 0 4px 16px -8px rgba(19, 34, 25, 0.08);
+  --shadow-btn: 0 4px 12px -4px rgba(31, 111, 92, 0.22);
+
+  --text-primary: #132219;
+  --text-secondary: #22382b;
+  --text-muted: #465c4f;
+
+  --accent-bg: #1f6f5c;
+  --accent-hover: #16594a;
+  --accent-fg: #ffffff;
+  --accent-soft-bg: #d7ece4;
+  --accent-soft-fg: #124a3e;
+
+  --fin-income: #15803d;
+  --fin-expense: #b8471f;
+  --fin-allocation: #b45309;
+  --fin-charity: #16594a;
+
+  --font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  --transition-speed: 180ms;
+}
+
+/* 7. Tactile Workbench (Neo-Tactile Press Desk) */
+[data-theme='tactile-workbench'] {
+  --bg-canvas: #eef2f6;
+  --bg-surface: #ffffff;
+  --bg-elevated: #e2e8f0;
+  --bg-input: #ffffff;
+  --bg-header: #ffffff;
+  --bg-overlay: rgba(15, 23, 42, 0.58);
+
+  --border-color: #0f172a;
+  --border-strong: #0f172a;
+  --border-width: 2px;
+  --radius-card: 12px;
+  --radius-control: 10px;
+  --shadow-card: 4px 4px 0px #0f172a;
+  --shadow-btn: 3px 3px 0px #0f172a;
+
+  --text-primary: #0f172a;
+  --text-secondary: #1e293b;
+  --text-muted: #334155;
+
+  --accent-bg: #1d4ed8;
+  --accent-hover: #1e40af;
+  --accent-fg: #ffffff;
+  --accent-soft-bg: #dbeafe;
+  --accent-soft-fg: #1e3a8a;
+
+  --fin-income: #047857;
+  --fin-expense: #b91c1c;
+  --fin-allocation: #b45309;
+  --fin-charity: #0f766e;
+
+  --font-display: 'Space Grotesk', 'Plus Jakarta Sans', sans-serif;
+  --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  --transition-speed: 140ms;
+}
+
+/* 8. Nordic Slate (Cool Arctic Dark) */
+[data-theme='nordic-slate'] {
+  --bg-canvas: #1e2430;
+  --bg-surface: #252c3a;
+  --bg-elevated: #2e3748;
+  --bg-input: #1b202b;
+  --bg-header: rgba(37, 44, 58, 0.94);
+  --bg-overlay: rgba(15, 19, 27, 0.78);
+
+  --border-color: #3b4457;
+  --border-strong: #4e5a72;
+  --border-width: 1px;
+  --radius-card: 10px;
+  --radius-control: 8px;
+  --shadow-card: 0 10px 24px -12px rgba(10, 14, 22, 0.5);
+  --shadow-btn: 0 4px 14px -4px rgba(56, 189, 248, 0.25);
+
+  --text-primary: #eceff4;
+  --text-secondary: #d8dee9;
+  --text-muted: #a6b1c2;
+
+  --accent-bg: #38bdf8;
+  --accent-hover: #0ea5e9;
+  --accent-fg: #082f49;
+  --accent-soft-bg: rgba(56, 189, 248, 0.16);
+  --accent-soft-fg: #7dd3fc;
+
+  --fin-income: #34d399;
+  --fin-expense: #fb7185;
+  --fin-allocation: #fbbf24;
+  --fin-charity: #5eead4;
+
+  --font-display: 'Inter', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  --transition-speed: 150ms;
+}
+
+/* 9. Madinah Sand (Warm Islamic Heritage Light) */
+[data-theme='madinah-sand'] {
+  --bg-canvas: #f8f4ea;
+  --bg-surface: #fffdf8;
+  --bg-elevated: #efe7d6;
+  --bg-input: #fffdf8;
+  --bg-header: rgba(248, 244, 234, 0.95);
+  --bg-overlay: rgba(35, 31, 26, 0.52);
+
+  --border-color: #d8ccb6;
+  --border-strong: #b09f82;
+  --border-width: 1px;
+  --radius-card: 12px;
+  --radius-control: 10px;
+  --shadow-card: 0 4px 16px -8px rgba(35, 31, 26, 0.08);
+  --shadow-btn: 0 4px 14px -4px rgba(22, 101, 52, 0.22);
+
+  --text-primary: #231f1a;
+  --text-secondary: #3a342c;
+  --text-muted: #5c5346;
+
+  --accent-bg: #166534;
+  --accent-hover: #14532d;
+  --accent-fg: #ffffff;
+  --accent-soft-bg: #dcfce7;
+  --accent-soft-fg: #14532d;
+
+  --fin-income: #166534;
+  --fin-expense: #b91c1c;
+  --fin-allocation: #b45309;
+  --fin-charity: #14532d;
+
+  --font-display: 'Newsreader', Georgia, serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  --transition-speed: 180ms;
+}
+
+/* 10. Coffee Espresso (Warm Roastery Night Dark) */
+[data-theme='coffee-espresso'] {
+  --bg-canvas: #161210;
+  --bg-surface: #211b18;
+  --bg-elevated: #2c2420;
+  --bg-input: #181310;
+  --bg-header: rgba(33, 27, 24, 0.94);
+  --bg-overlay: rgba(12, 9, 7, 0.84);
+
+  --border-color: #3d312b;
+  --border-strong: #57463e;
+  --border-width: 1px;
+  --radius-card: 12px;
+  --radius-control: 10px;
+  --shadow-card: 0 12px 26px -12px rgba(0, 0, 0, 0.65);
+  --shadow-btn: 0 6px 16px -6px rgba(245, 158, 11, 0.26);
+
+  --text-primary: #f5efea;
+  --text-secondary: #dfd5cc;
+  --text-muted: #bcaea4;
+
+  --accent-bg: #f59e0b;
+  --accent-hover: #d97706;
+  --accent-fg: #1c1304;
+  --accent-soft-bg: rgba(245, 158, 11, 0.16);
+  --accent-soft-fg: #fcd34d;
+
+  --fin-income: #4ade80;
+  --fin-expense: #fda4af;
+  --fin-allocation: #fcd34d;
+  --fin-charity: #5eead4;
+
+  --font-display: 'Sora', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  --transition-speed: 160ms;
+}
+
+/* ============================================================================
+   DESKTOP LAYOUT SHELLS (data-shell on <html>, active on md: >= 768px)
+   ============================================================================ */
+
+#editorialTopNav {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  /* Shell 2: Compact Rail */
+  [data-shell='compact-rail'] #appSidebar {
+    width: 13.75rem;
+    padding-left: 0.65rem;
+    padding-right: 0.65rem;
+  }
+
+  /* Shell 3: Centered Editorial Top Nav */
+  [data-shell='editorial-top'] #appSidebar {
+    display: none !important;
+  }
+  [data-shell='editorial-top'] #editorialTopNav {
+    display: flex;
+    justify-content: center;
+    border-top: 1px solid var(--border-color);
+    background-color: var(--bg-surface);
+    padding: 0.45rem 1.5rem;
+  }
+  [data-shell='editorial-top'] #appMain {
+    max-width: 74rem;
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: 2rem;
+    padding-right: 2rem;
+  }
+
+  /* Shell 4: Tactile Floating Pill Dock */
+  [data-shell='tactile-dock'] #appSidebar {
+    display: none !important;
+  }
+  [data-shell='tactile-dock'] #editorialTopNav {
+    display: flex;
+    justify-content: center;
+    padding: 0.75rem 1.5rem 0.25rem;
+    background-color: var(--bg-canvas);
+  }
+  [data-shell='tactile-dock'] #editorialTopNavInner {
+    background-color: var(--bg-surface);
+    border: 2px solid var(--border-color);
+    border-radius: 14px;
+    box-shadow: 4px 4px 0px var(--border-color);
+    padding: 0.35rem 0.5rem;
+  }
+  [data-shell='tactile-dock'] #appMain {
+    max-width: 78rem;
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+
+/* Tactile physical press effect */
+[data-theme='tactile-workbench'] button:not(:disabled):active,
+[data-theme='tactile-workbench'] a.nav-link:active {
+  transform: translate(2px, 2px);
+}

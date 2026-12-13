@@ -6,6 +6,9 @@ import { Chart, registerables } from 'chart.js';
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import LandingPage from './components/LandingPage';
+import CharityView from './components/charity/CharityView';
+import ThemeTriggerButton from './components/theme/ThemeTriggerButton';
+import { getThemeChartTokens, getThemeById, getStoredThemeId } from './lib/themeRegistry';
 
 Chart.register(...registerables);
 const rawApiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
@@ -583,6 +586,9 @@ export default function Home({ initialView = 'landing' }) {
         setTimeout(() => el.remove(), 300);
       }, 2200);
     }
+    if (typeof window !== 'undefined') {
+      window.__cashToast = toast;
+    }
 
     class App {
       constructor(initialView = 'dashboard') {
@@ -590,6 +596,8 @@ export default function Home({ initialView = 'landing' }) {
         this.expenses = new Repo(this.store, 'cashmoney:expenses', 'expenses', expenseToBackend, expenseFromBackend);
         this.incomes = new Repo(this.store, 'cashmoney:incomes', 'incomes', incomeToBackend, incomeFromBackend);
         this.allocations = new Repo(this.store, 'cashmoney:allocations', 'allocations', allocationToBackend, allocationFromBackend);
+        this.charityData = null;
+        this.charityTransactions = [];
         this.expenseFilter = 'all';
         this.incomeFilter = 'all';
         this.expenseDateSort = 'desc';
@@ -799,7 +807,8 @@ export default function Home({ initialView = 'landing' }) {
           await Promise.all([
             this.expenses.load(loadParams),
             this.incomes.load(loadParams),
-            this.allocations.load(loadParams)
+            this.allocations.load(loadParams),
+            this.loadCharityData()
           ]);
 
           // Automatically expand date range if items exist outside current default range
@@ -807,6 +816,9 @@ export default function Home({ initialView = 'landing' }) {
           allItems.forEach((item) => {
             if (item.date) this.ensureRangeIncludes(item.date);
           });
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('cashmoney:sync'));
+          }
         } catch (e) {
           if (e && e.code === 'unauthorized') {
             await this.store.set(this.tokenKey, '');
@@ -845,9 +857,15 @@ export default function Home({ initialView = 'landing' }) {
         this.expenses.items = [];
         this.incomes.items = [];
         this.allocations.items = [];
+        this.charityData = null;
+        this.charityTransactions = [];
         await this.expenses.persist();
         await this.incomes.persist();
         await this.allocations.persist();
+
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('cashmoney:sync'));
+        }
 
         if (typeof window !== 'undefined' && window.__onAuthChange) {
           window.__onAuthChange(false);
@@ -864,6 +882,25 @@ export default function Home({ initialView = 'landing' }) {
         this.bindModals();
         this.bindRangePicker();
         this.bindAttachmentPreviews();
+        const applyPersonaCopy = (theme) => {
+          const active = theme || getThemeById(getStoredThemeId());
+          const dashH1 = document.getElementById('dashPersonaTitle');
+          if (dashH1 && active?.persona?.dashboardTitle) {
+            dashH1.textContent = active.persona.dashboardTitle;
+          }
+          const brandSub = document.getElementById('brandPersonaSubtitle');
+          if (brandSub && active?.persona?.brandSubtitle) {
+            brandSub.textContent = `← ${active.persona.brandSubtitle}`;
+          }
+        };
+        applyPersonaCopy();
+        window.addEventListener('cashmoney:theme-changed', (e) => {
+          applyPersonaCopy(e?.detail);
+          this.renderDashboard();
+          if (document.getElementById('view-reports')?.classList.contains('active')) {
+            this.renderReports();
+          }
+        });
         this.switchView(this.initialView === 'landing' ? 'dashboard' : this.initialView);
         
         this.token = await this.store.get(this.tokenKey);
@@ -964,16 +1001,59 @@ export default function Home({ initialView = 'landing' }) {
         this.renderAlertDropdown();
         dd.classList.remove('hidden');
       }
+      async loadCharityData() {
+        if (!this.token) {
+          this.charityData = null;
+          this.charityTransactions = [];
+          return;
+        }
+        try {
+          const res = await fetch(`${API_BASE}/charity/summary`, {
+            headers: {
+              Authorization: `Bearer ${this.token}`,
+              Accept: 'application/json',
+            },
+          });
+          if (!res.ok) return;
+          const json = await res.json().catch(() => null);
+          if (json && json.data) {
+            this.charityData = json.data;
+            this.charityTransactions = Array.isArray(json.data.transactions) ? json.data.transactions : [];
+          }
+        } catch (err) {
+          console.warn('Gagal memuat data Zakat & Sedekah:', err);
+        }
+      }
+      setCharityData(data) {
+        this.charityData = data || null;
+        this.charityTransactions = Array.isArray(data?.transactions) ? data.transactions : [];
+        this.renderDashboard();
+        this.renderAlertDropdown();
+        if (document.getElementById('view-reports')?.classList.contains('active')) {
+          this.renderReports();
+        }
+      }
+      currentCharityTransactions() {
+        const list = Array.isArray(this.charityTransactions) ? this.charityTransactions : [];
+        if (!this.isFilteredByRange) return list;
+        return list.filter((x) => x.date && x.date >= this.range.start && x.date <= this.range.end);
+      }
+      currentCharityTotal() {
+        return this.currentCharityTransactions().reduce((sum, x) => sum + Number(x.amount || 0), 0);
+      }
       renderAlertDropdown() {
         const unpaid = this.expenses.items
           .filter((x) => x.status === 'unpaid' && !x.isEstimate)
           .sort((a, b) => a.date.localeCompare(b.date));
+        const charityReminders = Array.isArray(this.charityData?.reminders) ? this.charityData.reminders : [];
+        const totalAlerts = unpaid.length + charityReminders.length;
+
         const countEl = document.getElementById('alertDropdownCount');
         const alertDot = document.getElementById('alertDot');
-        if (countEl) countEl.textContent = unpaid.length;
+        if (countEl) countEl.textContent = String(totalAlerts);
         if (alertDot) {
-          alertDot.textContent = unpaid.length;
-          if (unpaid.length > 0) {
+          alertDot.textContent = String(totalAlerts);
+          if (totalAlerts > 0) {
             alertDot.classList.remove('hidden');
             alertDot.classList.add('flex');
           } else {
@@ -983,18 +1063,48 @@ export default function Home({ initialView = 'landing' }) {
         }
         const listEl = document.getElementById('alertDropdownList');
         if (!listEl) return;
-        if (!unpaid.length) {
+        if (!totalAlerts) {
           listEl.innerHTML = `<div class="flex flex-col items-center gap-2 py-6 px-4 text-center">
             <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#4FA88E" strokeWidth="1.8"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-            <p class="text-sm font-semibold text-teal-700">Semua tagihan lunas!</p>
-            <p class="text-[12px] text-inksoft">Tidak ada tagihan yang tertunda. Selesai.</p>
+            <p class="text-sm font-semibold text-teal-400">Semua tagihan &amp; amanah beres!</p>
+            <p class="text-[12px] text-slate-400">Tidak ada tagihan atau pengingat Zakat/Sedekah yang tertunda.</p>
           </div>`;
           return;
         }
-        listEl.innerHTML = `
-          <div class="border-b border-slate-800 px-4 py-3 bg-slate-900">
-            <p class="text-sm font-bold text-white">Notifikasi Semua Tagihan (${unpaid.length})</p>
-            <p class="text-[12px] text-slate-400">Klik tombol ✓ Lunas untuk menyelesaikan tagihan langsung dari sini.</p>
+
+        const charitySectionHtml = charityReminders.length
+          ? `
+          <div class="border-b border-slate-800 px-4 py-2.5 bg-emerald-950/40">
+            <p class="text-xs font-bold text-emerald-300">Pengingat Zakat &amp; Sedekah (${charityReminders.length})</p>
+          </div>
+          <div class="space-y-2 p-2.5 border-b border-slate-800/80">
+            ${charityReminders
+              .map((rem) => {
+                const isHigh = rem.severity === 'high';
+                const badgeClass = isHigh
+                  ? 'bg-rose-500/20 text-rose-300 border-rose-500/30'
+                  : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30';
+                const btnLabel = rem.kind === 'sedekah' ? 'Salurkan' : 'Tunaikan';
+                return `<div class="flex items-start justify-between gap-2.5 px-3 py-2.5 rounded-xl border border-slate-800 bg-slate-950/80 hover:border-emerald-500/40 transition">
+                  <div class="min-w-0 flex-1 space-y-1">
+                    <div class="flex items-center gap-1.5">
+                      <span class="inline-flex rounded-full border px-1.5 py-0.5 text-[9.5px] font-bold ${badgeClass}">${rem.kind === 'sedekah' ? 'SEDEKAH' : 'ZAKAT'}</span>
+                      <p class="text-xs font-bold text-white truncate">${rem.title}</p>
+                    </div>
+                    <p class="text-[11px] text-slate-400 leading-snug">${rem.message}</p>
+                  </div>
+                  <button data-charity-action="${rem.action_type || 'sedekah'}" data-charity-amount="${rem.remaining_amount || 0}" class="shrink-0 rounded-lg border border-emerald-500/30 bg-emerald-500/20 px-2.5 py-1.5 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/30 transition">${btnLabel}</button>
+                </div>`;
+              })
+              .join('')}
+          </div>`
+          : '';
+
+        const unpaidSectionHtml = unpaid.length
+          ? `
+          <div class="border-b border-slate-800 px-4 py-2.5 bg-slate-900">
+            <p class="text-xs font-bold text-white">Tagihan Belum Lunas (${unpaid.length})</p>
+            <p class="text-[11px] text-slate-400">Klik ✓ Lunas untuk menyelesaikan tagihan langsung dari sini.</p>
           </div>
           <div class="space-y-2 p-2.5">
             ${unpaid.map((x) => {
@@ -1020,8 +1130,33 @@ export default function Home({ initialView = 'landing' }) {
                 </div>
               </div>`;
             }).join('')}
-          </div>
-        `;
+          </div>`
+          : '';
+
+        listEl.innerHTML = charitySectionHtml + unpaidSectionHtml;
+
+        // Bind charity action buttons
+        listEl.querySelectorAll('[data-charity-action]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const dd = document.getElementById('alertDropdown');
+            if (dd) dd.classList.add('hidden');
+            try {
+              window.history.pushState({}, '', '/zakat-sedekah');
+            } catch (_) {}
+            this.switchView('zakat-sedekah');
+            const actionType = btn.dataset.charityAction || 'sedekah';
+            const remAmt = Number(btn.dataset.charityAmount || 0);
+            setTimeout(() => {
+              window.dispatchEvent(
+                new CustomEvent('cashmoney:open-charity-tx', {
+                  detail: { type: actionType, amount: remAmt },
+                })
+              );
+            }, 220);
+          });
+        });
+
         // Bind mark-as-paid buttons
         listEl.querySelectorAll('[data-mark-paid]').forEach((btn) => {
           btn.addEventListener('click', async (e) => {
@@ -1281,6 +1416,16 @@ export default function Home({ initialView = 'landing' }) {
         document.getElementById('quickAddCancel')?.addEventListener('click', () => this.closeModal('quickAddModal'));
         document.querySelectorAll('[data-add]').forEach((btn) => btn.addEventListener('click', () => {
           this.closeModal('quickAddModal');
+          if (btn.dataset.add === 'charity') {
+            try {
+              window.history.pushState({}, '', '/zakat-sedekah');
+            } catch (_) {}
+            this.switchView('zakat-sedekah');
+            setTimeout(() => {
+              window.dispatchEvent(new CustomEvent('cashmoney:open-charity-tx', { detail: { type: 'sedekah' } }));
+            }, 220);
+            return;
+          }
           this.openEntryForm(btn.dataset.add);
         }));
         document.querySelectorAll('.modal-close').forEach((btn) => btn.addEventListener('click', (e) => {
@@ -2239,7 +2384,8 @@ export default function Home({ initialView = 'landing' }) {
         const totalInc = Aggregator.total(inc);
         const totalExp = Aggregator.total(exp);
         const totalAlc = Aggregator.total(alc);
-        const balance = totalInc - totalExp - totalAlc;
+        const totalCharity = this.currentCharityTotal();
+        const balance = totalInc - totalExp - totalAlc - totalCharity;
         const dashLabel = document.getElementById('dashPeriodLabel');
         if (dashLabel) {
           dashLabel.textContent = this.isFilteredByRange
@@ -2268,18 +2414,58 @@ export default function Home({ initialView = 'landing' }) {
           }
         }
         const unpaid = this.expenses.items.filter((x) => (x.category === 'tetap' || x.category === 'berkala') && x.status === 'unpaid' && !x.isEstimate).sort((a, b) => a.date.localeCompare(b.date));
+        const charityReminders = Array.isArray(this.charityData?.reminders) ? this.charityData.reminders : [];
+        const totalAlerts = unpaid.length + charityReminders.length;
+
+        // Update Dashboard Zakat & Sedekah strip
+        const dChrTotal = document.getElementById('dashCharityTotal');
+        if (dChrTotal) dChrTotal.textContent = U.fmtIDR(totalCharity);
+        const dZakatStatus = document.getElementById('dashCharityZakatStatus');
+        if (dZakatStatus) {
+          const zp = this.charityData?.zakat_penghasilan;
+          if (!zp) {
+            dZakatStatus.textContent = 'Belum disinkronkan';
+          } else if (zp.status === 'paid') {
+            dZakatStatus.textContent = 'Zakat Bulan Ini: Lunas';
+          } else if (zp.is_wajib) {
+            dZakatStatus.textContent = `Wajib Zakat: Sisa ${U.fmtIDR(zp.remaining_amount)}`;
+          } else {
+            dZakatStatus.textContent = 'Zakat Profesi: Belum Nisab';
+          }
+        }
+        const dSedPct = document.getElementById('dashCharitySedekahPct');
+        const dSedBar = document.getElementById('dashCharitySedekahBar');
+        const sedProg = this.charityData?.sedekah?.progress_percent ?? 0;
+        const sedTgtPct = this.charityData?.sedekah?.target_percent ?? 2.5;
+        if (dSedPct) dSedPct.textContent = `Target Sedekah (${sedTgtPct}%): ${sedProg}%`;
+        if (dSedBar) dSedBar.style.width = `${sedProg}%`;
+
         const bell = document.getElementById('alertDot');
         const banner = document.getElementById('alertBanner');
+        const bannerParts = [];
         if (unpaid.length) {
+          bannerParts.push(`${unpaid.length} tagihan belum dibayar (${U.fmtIDR(Aggregator.total(unpaid))})`);
+        }
+        const urgentCharity = charityReminders.filter((r) => r.severity === 'high' || r.severity === 'medium');
+        if (urgentCharity.length) {
+          bannerParts.push(`${urgentCharity.length} pengingat Zakat/Sedekah aktif`);
+        }
+
+        if (totalAlerts > 0) {
           if (bell) {
-            bell.textContent = String(unpaid.length);
+            bell.textContent = String(totalAlerts);
             bell.classList.remove('hidden');
             bell.classList.add('flex');
           }
-          banner?.classList.remove('hidden');
-          document.getElementById('alertBannerText').textContent = `${unpaid.length} tagihan belum dibayar — total ${U.fmtIDR(Aggregator.total(unpaid))}`;
         } else {
           bell?.classList.add('hidden');
+        }
+
+        if (bannerParts.length) {
+          banner?.classList.remove('hidden');
+          const bannerTextEl = document.getElementById('alertBannerText');
+          if (bannerTextEl) bannerTextEl.textContent = bannerParts.join(' | ');
+        } else {
           banner?.classList.add('hidden');
         }
         const listEl = document.getElementById('unpaidList');
@@ -2450,6 +2636,7 @@ export default function Home({ initialView = 'landing' }) {
         const ctx = document.getElementById('chartTrend');
         const titleEl = document.getElementById('chartTrendTitle');
         if (!ctx) return;
+        const ct = getThemeChartTokens();
 
         if (group === 'income') {
           if (titleEl) titleEl.textContent = 'Tren Pemasukan Mingguan';
@@ -2464,15 +2651,15 @@ export default function Home({ initialView = 'landing' }) {
             type: 'bar',
             data: {
               labels,
-              datasets: [{ label: 'Pemasukan', data: dataInc, backgroundColor: '#2DD4BF', borderRadius: 6, maxBarThickness: 32 }],
+              datasets: [{ label: 'Pemasukan', data: dataInc, backgroundColor: ct.income, borderRadius: 6, maxBarThickness: 32 }],
             },
             options: {
               responsive: true,
               maintainAspectRatio: false,
-              plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 }, color: '#94A3B8' } } },
+              plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 }, color: ct.textColor } } },
               scales: {
-                y: { ticks: { callback: (v) => v / 1000 + 'k', font: { size: 10 }, color: '#94A3B8' }, grid: { color: '#1E293B' } },
-                x: { ticks: { font: { size: 10 }, color: '#94A3B8' }, grid: { display: false } },
+                y: { ticks: { callback: (v) => v / 1000 + 'k', font: { size: 10 }, color: ct.textColor }, grid: { color: ct.gridColor } },
+                x: { ticks: { font: { size: 10 }, color: ct.textColor }, grid: { display: false } },
               },
             },
           });
@@ -2489,15 +2676,15 @@ export default function Home({ initialView = 'landing' }) {
             type: 'bar',
             data: {
               labels,
-              datasets: [{ label: 'Dana Alokasi Terkumpul', data: dataAlc, backgroundColor: '#FBBF24', borderRadius: 6, maxBarThickness: 32 }],
+              datasets: [{ label: 'Dana Alokasi Terkumpul', data: dataAlc, backgroundColor: ct.allocation, borderRadius: 6, maxBarThickness: 32 }],
             },
             options: {
               responsive: true,
               maintainAspectRatio: false,
-              plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 }, color: '#94A3B8' } } },
+              plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 }, color: ct.textColor } } },
               scales: {
-                y: { ticks: { callback: (v) => v / 1000 + 'k', font: { size: 10 }, color: '#94A3B8' }, grid: { color: '#1E293B' } },
-                x: { ticks: { font: { size: 10 }, color: '#94A3B8' }, grid: { display: false } },
+                y: { ticks: { callback: (v) => v / 1000 + 'k', font: { size: 10 }, color: ct.textColor }, grid: { color: ct.gridColor } },
+                x: { ticks: { font: { size: 10 }, color: ct.textColor }, grid: { display: false } },
               },
             },
           });
@@ -2528,6 +2715,7 @@ export default function Home({ initialView = 'landing' }) {
       renderTrendChart(exp, inc) {
         const ctx = document.getElementById('chartTrend');
         if (!ctx) return;
+        const ct = getThemeChartTokens();
         const weeksExp = Aggregator.byWeek(exp);
         const weeksInc = Aggregator.byWeek(inc);
         const keys = Array.from(new Set([...Object.keys(weeksExp), ...Object.keys(weeksInc)])).sort();
@@ -2540,17 +2728,17 @@ export default function Home({ initialView = 'landing' }) {
           data: {
             labels,
             datasets: [
-              { label: 'Pemasukan', data: dataInc, backgroundColor: '#2DD4BF', borderRadius: 6, maxBarThickness: 28 },
-              { label: 'Pengeluaran', data: dataExp, backgroundColor: '#FB7185', borderRadius: 6, maxBarThickness: 28 },
+              { label: 'Pemasukan', data: dataInc, backgroundColor: ct.income, borderRadius: 6, maxBarThickness: 28 },
+              { label: 'Pengeluaran', data: dataExp, backgroundColor: ct.expense, borderRadius: 6, maxBarThickness: 28 },
             ],
           },
           options: {
             responsive: true,
             maintainAspectRatio: false,
-            plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 }, color: '#94A3B8' } } },
+            plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 }, color: ct.textColor } } },
             scales: {
-              y: { ticks: { callback: (v) => v / 1000 + 'k', font: { size: 10 }, color: '#94A3B8' }, grid: { color: '#1E293B' } },
-              x: { ticks: { font: { size: 10 }, color: '#94A3B8' }, grid: { display: false } },
+              y: { ticks: { callback: (v) => v / 1000 + 'k', font: { size: 10 }, color: ct.textColor }, grid: { color: ct.gridColor } },
+              x: { ticks: { font: { size: 10 }, color: ct.textColor }, grid: { display: false } },
             },
           },
         });
@@ -2558,6 +2746,7 @@ export default function Home({ initialView = 'landing' }) {
       renderDonut(canvasId, byCat, defs) {
         const ctx = document.getElementById(canvasId);
         if (!ctx) return;
+        const ct = getThemeChartTokens();
         const keys = Object.keys(defs).filter((k) => byCat[k]);
         const labels = keys.map((k) => defs[k].label);
         const data = keys.map((k) => byCat[k] || 0);
@@ -2569,7 +2758,7 @@ export default function Home({ initialView = 'landing' }) {
           options: {
             responsive: true,
             maintainAspectRatio: false,
-            plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 }, color: '#94A3B8' } } },
+            plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 }, color: ct.textColor } } },
           },
         });
       }
@@ -3054,7 +3243,8 @@ export default function Home({ initialView = 'landing' }) {
         const totalInc = Aggregator.total(inc);
         const totalExp = Aggregator.total(exp);
         const totalAlc = Aggregator.total(alc);
-        const balance = totalInc - totalExp - totalAlc;
+        const totalCharity = this.currentCharityTotal();
+        const balance = totalInc - totalExp - totalAlc - totalCharity;
 
         const savingRatio = totalInc > 0 ? (totalAlc / totalInc) * 100 : 0;
         const expRatio = totalInc > 0 ? (totalExp / totalInc) * 100 : 0;
@@ -3066,6 +3256,8 @@ export default function Home({ initialView = 'landing' }) {
         document.getElementById('repIncome').textContent = U.fmtIDR(totalInc);
         document.getElementById('repExpense').textContent = U.fmtIDR(totalExp);
         document.getElementById('repAllocation').textContent = U.fmtIDR(totalAlc);
+        const repChr = document.getElementById('repCharity');
+        if (repChr) repChr.textContent = U.fmtIDR(totalCharity);
         document.getElementById('repBalance').textContent = U.fmtIDR(balance);
 
         const balBadge = document.getElementById('repBalanceBadge');
@@ -3100,21 +3292,22 @@ export default function Home({ initialView = 'landing' }) {
         const incByMonth = Aggregator.byMonth(this.incomes.items);
         const ctx = document.getElementById('chartRepTrend');
         if (ctx) {
+          const ct = getThemeChartTokens();
           if (this.charts.repTrend) this.charts.repTrend.destroy();
           this.charts.repTrend = new Chart(ctx, {
             type: 'line',
             data: {
               labels: monthKeys.map((k) => U.monthLabel(k)),
               datasets: [
-                { label: 'Pemasukan', data: monthKeys.map((k) => incByMonth[k] || 0), borderColor: '#1F6F5C', backgroundColor: '#1F6F5C22', tension: 0.35, fill: true },
-                { label: 'Pengeluaran', data: monthKeys.map((k) => expByMonth[k] || 0), borderColor: '#CE5A32', backgroundColor: '#CE5A3222', tension: 0.35, fill: true },
+                { label: 'Pemasukan', data: monthKeys.map((k) => incByMonth[k] || 0), borderColor: ct.income, backgroundColor: ct.income + '22', tension: 0.35, fill: true },
+                { label: 'Pengeluaran', data: monthKeys.map((k) => expByMonth[k] || 0), borderColor: ct.expense, backgroundColor: ct.expense + '22', tension: 0.35, fill: true },
               ],
             },
             options: {
               responsive: true,
               maintainAspectRatio: false,
-              plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } },
-              scales: { y: { ticks: { callback: (v) => (v / 1000) + 'k', font: { size: 10 } }, grid: { color: '#EEF2EF' } }, x: { ticks: { font: { size: 10 } }, grid: { display: false } } },
+              plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 }, color: ct.textColor } } },
+              scales: { y: { ticks: { callback: (v) => (v / 1000) + 'k', font: { size: 10 }, color: ct.textColor }, grid: { color: ct.gridColor } }, x: { ticks: { font: { size: 10 }, color: ct.textColor }, grid: { display: false } } },
             },
           });
         }
@@ -3488,10 +3681,10 @@ export default function Home({ initialView = 'landing' }) {
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#0F172A" strokeWidth="2.4" strokeLinecap="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
         </div>
         <div className="hidden sm:block leading-tight">
-          <p className="font-display font-bold text-[15px] bg-gradient-to-r from-white via-slate-100 to-slate-300 bg-clip-text text-transparent">
-            CashMoney<span className="text-teal-400 font-extrabold">.</span>
+          <p className="font-display font-bold text-[15px]" style={{ color: 'var(--text-primary)' }}>
+            CashMoney<span style={{ color: 'var(--accent-bg)' }} className="font-extrabold">.</span>
           </p>
-          <p className="text-[11px] text-teal-400 font-medium -mt-0.5">← Beranda / Landing Page</p>
+          <p id="brandPersonaSubtitle" className="text-[11px] font-medium -mt-0.5" style={{ color: 'var(--accent-bg)' }}>← Beranda / Landing Page</p>
         </div>
       </div>
 
@@ -3505,6 +3698,8 @@ export default function Home({ initialView = 'landing' }) {
         </button>
         <input id="rangeInput" className="hidden" />
 
+        <ThemeTriggerButton />
+
         <div className="relative">
           <button id="alertBell" className="relative w-10 h-10 rounded-xl border border-slate-700/80 bg-slate-800/90 text-slate-300 flex items-center justify-center hover:border-amber-400/80 transition backdrop-blur-md">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
@@ -3512,7 +3707,7 @@ export default function Home({ initialView = 'landing' }) {
           </button>
           <div id="alertDropdown" className="hidden absolute right-0 top-[calc(100%+8px)] w-80 max-w-[88vw] bg-slate-900/95 border border-slate-700/80 shadow-2xl z-40 max-h-[70vh] overflow-hidden flex flex-col backdrop-blur-xl rounded-2xl text-slate-100">
             <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between shrink-0 bg-slate-900">
-              <p className="font-display font-semibold text-[13.5px] text-white">Notifikasi Tagihan</p>
+              <p className="font-display font-semibold text-[13.5px] text-white">Pusat Notifikasi</p>
               <span id="alertDropdownCount" className="text-[11px] font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/30 rounded-full px-2 py-0.5">0</span>
             </div>
             <div id="alertDropdownList" className="overflow-y-auto p-2 space-y-1.5"></div>
@@ -3557,11 +3752,23 @@ export default function Home({ initialView = 'landing' }) {
       <span id="alertBannerText"></span>
       <span className="ml-auto underline font-medium shrink-0">Lihat detail</span>
     </div>
+
+    {/* Top Navigation Bar (aktif khusus desktop shell editorial-top & tactile-dock) */}
+    <div id="editorialTopNav">
+      <div id="editorialTopNavInner" className="flex flex-wrap items-center justify-center gap-1.5">
+        <a href="/dashboard" data-view="dashboard" className="nav-link active flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800/60 transition">Dashboard</a>
+        <a href="/expenses" data-view="expenses" className="nav-link flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800/60 transition">Pengeluaran</a>
+        <a href="/incomes" data-view="incomes" className="nav-link flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800/60 transition">Pemasukan</a>
+        <a href="/allocations" data-view="allocations" className="nav-link flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800/60 transition">Dana Alokasi</a>
+        <a href="/zakat-sedekah" data-view="zakat-sedekah" className="nav-link flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800/60 transition">Zakat &amp; Sedekah</a>
+        <a href="/reports" data-view="reports" className="nav-link flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800/60 transition">Laporan</a>
+      </div>
+    </div>
   </header>
 
-  <div className="flex">
+  <div id="appShellBody" className="flex">
     {/* ============ SIDEBAR (desktop) ============ */}
-    <nav className="hidden md:flex flex-col w-64 shrink-0 border-r border-slate-800/80 bg-slate-900/95 min-h-[calc(100vh-64px)] px-3.5 py-5 gap-1.5">
+    <nav id="appSidebar" className="hidden md:flex flex-col w-64 shrink-0 border-r border-slate-800/80 bg-slate-900/95 min-h-[calc(100vh-64px)] px-3.5 py-5 gap-1.5">
       <a href="/dashboard" data-view="dashboard" className="nav-link active flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/60 transition">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
         Dashboard
@@ -3578,6 +3785,10 @@ export default function Home({ initialView = 'landing' }) {
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 2v10l7 7"/></svg>
         Dana Alokasi
       </a>
+      <a href="/zakat-sedekah" data-view="zakat-sedekah" className="nav-link flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/60 transition">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 21s-7-4.5-9-9.5C1.5 7.8 4.2 5 7.5 5c1.9 0 3.6 1 4.5 2.5C12.9 6 14.6 5 16.5 5 19.8 5 22.5 7.8 21 11.5c-2 5-9 9.5-9 9.5Z"/></svg>
+        Zakat &amp; Sedekah
+      </a>
       <a href="/reports" data-view="reports" className="nav-link flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/60 transition">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M8 17V9M13 17V5M18 17v-5"/><rect x="3" y="3" width="18" height="18" rx="2"/></svg>
         Laporan
@@ -3589,13 +3800,13 @@ export default function Home({ initialView = 'landing' }) {
     </nav>
 
     {/* ============ MAIN ============ */}
-    <main className="flex-1 min-w-0 px-4 md:px-6 py-5 pb-28 md:pb-8 bg-slate-950">
+    <main id="appMain" className="flex-1 min-w-0 px-4 md:px-6 py-5 pb-28 md:pb-8 bg-slate-950">
 
       {/* ---------- DASHBOARD ---------- */}
       <section id="view-dashboard" className="view active space-y-5">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="font-display text-xl sm:text-2xl font-bold text-white tracking-tight">Dashboard Ringkasan</h1>
+            <h1 id="dashPersonaTitle" className="font-display text-xl sm:text-2xl font-bold text-white tracking-tight">Dashboard Ringkasan</h1>
             <p id="dashPeriodLabel" className="text-[13px] text-slate-400"></p>
           </div>
         </div>
@@ -3643,6 +3854,34 @@ export default function Home({ initialView = 'landing' }) {
             <div className="w-12 h-12 md:w-13 md:h-13 rounded-2xl bg-teal-500/20 border border-teal-500/30 flex items-center justify-center text-teal-300 shrink-0 ml-3 shadow-md">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
             </div>
+          </div>
+        </div>
+
+        {/* Zakat & Sedekah Quick Summary Strip */}
+        <div className="bg-gradient-to-r from-emerald-950/50 via-slate-900/90 to-teal-950/40 backdrop-blur-md rounded-2xl border border-emerald-500/30 p-4 md:p-5 shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M12 21s-7-4.5-9-9.5C1.5 7.8 4.2 5 7.5 5c1.9 0 3.6 1 4.5 2.5C12.9 6 14.6 5 16.5 5 19.8 5 22.5 7.8 21 11.5c-2 5-9 9.5-9 9.5Z"/></svg>
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-emerald-300">Zakat &amp; Sedekah (Harta Dibersihkan)</p>
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 mt-0.5">
+                <p id="dashCharityTotal" className="font-mono font-extrabold text-lg sm:text-xl text-white">Rp 0</p>
+                <span id="dashCharityZakatStatus" className="text-[11px] font-medium text-slate-300">Memuat status zakat...</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3 shrink-0">
+            <div className="w-full sm:w-48 space-y-1">
+              <p id="dashCharitySedekahPct" className="text-[11px] font-mono text-emerald-300">Target Sedekah (2.5%): 0%</p>
+              <div className="h-2 w-full rounded-full bg-slate-950 border border-slate-800 overflow-hidden">
+                <div id="dashCharitySedekahBar" className="h-full rounded-full bg-gradient-to-r from-teal-500 to-emerald-400 transition-all duration-500" style={{ width: '0%' }}></div>
+              </div>
+            </div>
+            <a href="/zakat-sedekah" data-view="zakat-sedekah" className="inline-flex items-center justify-center rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2 text-xs font-bold text-emerald-200 hover:bg-emerald-500/25 transition whitespace-nowrap">
+              Kelola Zakat &amp; Sedekah
+            </a>
           </div>
         </div>
 
@@ -4030,8 +4269,12 @@ export default function Home({ initialView = 'landing' }) {
             </div>
 
             {/* Quick KPI Stats Bar */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-slate-950/90 border border-slate-800 rounded-xl p-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 bg-slate-950/90 border border-slate-800 rounded-xl p-3 text-xs">
               <div className="flex items-center justify-between px-2">
+                <span className="text-slate-400">Zakat &amp; Sedekah:</span>
+                <span id="repCharity" className="font-mono font-bold text-emerald-400">Rp 0</span>
+              </div>
+              <div className="flex items-center justify-between px-2 border-t sm:border-t-0 sm:border-l border-slate-800 pt-2 sm:pt-0">
                 <span className="text-slate-400">Rasio Tabungan:</span>
                 <span id="repSavingRatio" className="font-mono font-bold text-teal-300">0%</span>
               </div>
@@ -4120,11 +4363,16 @@ export default function Home({ initialView = 'landing' }) {
         </div>
       </section>
 
+      {/* ---------- ZAKAT & SEDEKAH ---------- */}
+      <section id="view-zakat-sedekah" className="view space-y-5">
+        <CharityView />
+      </section>
+
     </main>
   </div>
 
   {/* ============ MOBILE BOTTOM NAV ============ */}
-  <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-slate-900/95 backdrop-blur-xl border-t border-slate-800 flex items-stretch h-16 px-1">
+  <nav id="mobileBottomNav" className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-slate-900/95 backdrop-blur-xl border-t border-slate-800 flex items-stretch h-16 px-1">
     <a href="/dashboard" data-view="dashboard" className="nav-link-mobile active flex-1 flex flex-col items-center justify-center gap-0.5 text-slate-400">
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
       <span className="text-[10px] font-medium">Dashboard</span>
@@ -4140,6 +4388,10 @@ export default function Home({ initialView = 'landing' }) {
     <a href="/allocations" data-view="allocations" className="nav-link-mobile flex-1 flex flex-col items-center justify-center gap-0.5 text-slate-400">
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 2v10l7 7"/></svg>
       <span className="text-[10px] font-medium">Alokasi</span>
+    </a>
+    <a href="/zakat-sedekah" data-view="zakat-sedekah" className="nav-link-mobile flex-1 flex flex-col items-center justify-center gap-0.5 text-slate-400">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 21s-7-4.5-9-9.5C1.5 7.8 4.2 5 7.5 5c1.9 0 3.6 1 4.5 2.5C12.9 6 14.6 5 16.5 5 19.8 5 22.5 7.8 21 11.5c-2 5-9 9.5-9 9.5Z"/></svg>
+      <span className="text-[10px] font-medium">Zakat</span>
     </a>
     <a href="/reports" data-view="reports" className="nav-link-mobile flex-1 flex flex-col items-center justify-center gap-0.5 text-slate-400">
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M8 17V9M13 17V5M18 17v-5"/><rect x="3" y="3" width="18" height="18" rx="2"/></svg>
@@ -4162,7 +4414,11 @@ export default function Home({ initialView = 'landing' }) {
     </button>
     <button data-add="allocation" className="w-full flex items-center gap-3 p-3.5 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/60 text-left transition">
       <span className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center shrink-0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FBBF24" strokeWidth="2.5"><path d="M12 2v20"/></svg></span>
-      <span><span className="block text-sm font-bold text-white">Dana Alokasi & Target</span><span className="block text-[12px] text-slate-400">Darurat, asuransi, investasi, cadangan</span></span>
+      <span><span className="block text-sm font-bold text-white">Dana Alokasi &amp; Target</span><span className="block text-[12px] text-slate-400">Darurat, asuransi, investasi, cadangan</span></span>
+    </button>
+    <button data-add="charity" className="w-full flex items-center gap-3 p-3.5 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-emerald-500/30 text-left transition">
+      <span className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center shrink-0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#34D399" strokeWidth="2.3"><path d="M12 21s-7-4.5-9-9.5C1.5 7.8 4.2 5 7.5 5c1.9 0 3.6 1 4.5 2.5C12.9 6 14.6 5 16.5 5 19.8 5 22.5 7.8 21 11.5c-2 5-9 9.5-9 9.5Z"/></svg></span>
+      <span><span className="block text-sm font-bold text-white">Zakat &amp; Sedekah</span><span className="block text-[12px] text-slate-400">Zakat penghasilan, zakat maal, target sedekah</span></span>
     </button>
     <button id="quickAddCancel" className="w-full text-center py-2.5 text-sm font-semibold text-slate-400 hover:text-white">Batal</button>
   </div>
