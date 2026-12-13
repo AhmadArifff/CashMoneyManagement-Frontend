@@ -195,6 +195,10 @@ export default function UniversalRigSvg({
   const isCookPrep = pose === 'cook_prep';
   const isCookStir = pose === 'cook_stir';
   const isEatBite = pose === 'eat_bite';
+  const isWorkType = pose === 'work_type';
+  const isHobbyWater = pose === 'hobby_water';
+  const isHobbyBook = pose === 'hobby_book';
+  const isHobbyLift = pose === 'hobby_lift';
 
   const isSleepy = emotion === 'sleepy';
   const isHungry = emotion === 'hungry';
@@ -223,7 +227,7 @@ export default function UniversalRigSvg({
 
   const flipBody =
     pose === 'walk_left' ||
-    ((isWalking || isTug || isPush || isRepair || isPanic || isCookPrep || isCookStir || isEatBite) && facing === 'left');
+    ((isWalking || isTug || isPush || isRepair || isPanic || isCookPrep || isCookStir || isEatBite || isWorkType || isHobbyWater || isHobbyBook || isHobbyLift) && facing === 'left');
 
   const skin = character.palette.skin || '#F5C9A8';
   const skinStroke = character.palette.skinStroke || '#B6805C';
@@ -401,7 +405,42 @@ export default function UniversalRigSvg({
               )}
 
               {/* === RIGHT ARM === */}
-              {isCookPrep ? (
+              {isWorkType ? (
+                /* Mengetik cepat di keyboard laptop */
+                <g className="npc-walk-bob">
+                  <path d="M84 82 C95 83 102 82 108 79" fill="none" stroke="var(--bg-surface, #0F172A)" strokeWidth="8.5" strokeLinecap="round" />
+                  <circle cx="108" cy="79" r="4.8" fill={skin} stroke={skinStroke} strokeWidth="1.2" />
+                </g>
+              ) : isHobbyWater ? (
+                /* Memegang gembor penyiram tanaman tabungan */
+                <g className="npc-wrench-swing">
+                  <path d="M84 82 C96 79 103 74 107 69" fill="none" stroke="var(--bg-surface, #0F172A)" strokeWidth="8.5" strokeLinecap="round" />
+                  <circle cx="107" cy="69" r="4.8" fill={skin} stroke={skinStroke} strokeWidth="1.2" />
+                  <g transform="translate(105, 58) rotate(16)">
+                    <rect x="0" y="0" width="12" height="10" rx="2.5" fill="#38BDF8" stroke="#0369A1" strokeWidth="1.2" />
+                    <line x1="12" y1="3" x2="18" y2="-2" stroke="#0369A1" strokeWidth="2.2" strokeLinecap="round" />
+                  </g>
+                </g>
+              ) : isHobbyBook ? (
+                /* Memegang buku jurnal syukur terbuka */
+                <g className="npc-breathe">
+                  <path d="M84 82 C94 82 98 76 95 70" fill="none" stroke="var(--bg-surface, #0F172A)" strokeWidth="8.5" strokeLinecap="round" />
+                  <g transform="translate(82, 64) rotate(-8)">
+                    <rect x="0" y="0" width="18" height="14" rx="2" fill="#FEF3C7" stroke="#B45309" strokeWidth="1.3" />
+                    <line x1="9" y1="1" x2="9" y2="13" stroke="#B45309" strokeWidth="1" />
+                  </g>
+                  <circle cx="96" cy="72" r="4.5" fill={skin} stroke={skinStroke} strokeWidth="1.2" />
+                </g>
+              ) : isHobbyLift ? (
+                /* Mengangkat dumbel olahraga mini */
+                <g className="npc-arm-wave">
+                  <path d="M84 82 C96 74 101 62 98 50" fill="none" stroke="var(--bg-surface, #0F172A)" strokeWidth="8.5" strokeLinecap="round" />
+                  <circle cx="98" cy="50" r="4.8" fill={skin} stroke={skinStroke} strokeWidth="1.2" />
+                  <line x1="90" y1="48" x2="106" y2="48" stroke="#94A3B8" strokeWidth="2.8" />
+                  <rect x="88" y="43.5" width="4" height="9" rx="1.5" fill="#0F172A" />
+                  <rect x="104" y="43.5" width="4" height="9" rx="1.5" fill="#0F172A" />
+                </g>
+              ) : isCookPrep ? (
                 /* Memotong bahan dengan pisau dapur mini */
                 <g className="npc-wrench-swing">
                   <path d="M84 82 C95 80 104 76 108 70" fill="none" stroke="var(--bg-surface, #0F172A)" strokeWidth="8.5" strokeLinecap="round" />
@@ -491,7 +530,7 @@ export default function UniversalRigSvg({
               )}
 
               {/* Floating Gold Coin */}
-              {!isClingLeft && !isTug && !isPush && !isRepair && !isPanic && !isCookPrep && !isCookStir && !isEatBite && (
+              {!isClingLeft && !isTug && !isPush && !isRepair && !isPanic && !isCookPrep && !isCookStir && !isEatBite && !isWorkType && !isHobbyWater && !isHobbyBook && !isHobbyLift && (
                 <g className="npc-coin-float">
                   <circle cx="104" cy="76" r="9.5" fill="url(#npcCoinGrad)" stroke="#78350F" strokeWidth="1.5" />
                   <circle cx="104" cy="76" r="6.5" fill="none" stroke="#FEF3C7" strokeWidth="1" strokeDasharray="2 1.5" />

@@ -109,12 +109,51 @@ export default function DuoPartnerNpc({ partnerId = 'alya', npcMode = 'roam', on
     }, 19000);
 
     const onViewChanged = () => setTimeout(() => roamPartner(1, false), 320);
+
+    // Reaksi Sosial Duo (M4): menghampiri & menyemangati karakter utama saat Masak / Tidur / Kerja / Hobi!
+    const onRoutine = (e) => {
+      const { kind, actorName, stationPos } = e?.detail || {};
+      if (!kind || typeof window === 'undefined') return;
+      const isCat = partner.kind === 'cat';
+      let msg = '';
+      if (kind === 'cook_and_eat') {
+        msg = isCat
+          ? `Meong! Harum banget masakan ${actorName}, bagi ikan dong~`
+          : `Wah harum banget masakannya, ${actorName}! Selamat makan ya!`;
+      } else if (kind === 'sleep_in_bed') {
+        msg = isCat
+          ? `Purrr... ${actorName} tidur, Mochi jagain brankas ya~`
+          : `Ssst... selamat istirahat ${actorName}, biar aku yang jaga layar!`;
+      } else if (kind === 'work_at_desk') {
+        msg = isCat
+          ? `Meong~ semangat kerjanya ${actorName}!`
+          : `Semangat produktifnya ${actorName}, semoga rezeki makin lancar!`;
+      } else if (kind === 'hobby') {
+        msg = isCat
+          ? `Meong! Asyik banget hobinya~`
+          : `Senang lihat ${actorName} jalankan hobi biar pikiran segar!`;
+      }
+
+      if (stationPos && npcMode === 'roam') {
+        const near = clampCoord(stationPos.x - NPC_BOX.w + 8, stationPos.y - 12, window.innerWidth, window.innerHeight, NPC_BOX);
+        moveTo(near.x, near.y, 'idle', false);
+      }
+      if (msg) {
+        setChatterText(msg);
+        setIsHopping(true);
+        setTimeout(() => setIsHopping(false), 520);
+        setTimeout(() => setChatterText(''), 5200);
+      }
+    };
+
     window.addEventListener('cashmoney:view-changed', onViewChanged);
+    window.addEventListener('cashmoney:npc-routine', onRoutine);
     return () => {
       clearInterval(interval);
       window.removeEventListener('cashmoney:view-changed', onViewChanged);
+      window.removeEventListener('cashmoney:npc-routine', onRoutine);
     };
-  }, [partner, roamPartner]);
+  }, [moveTo, npcMode, partner, roamPartner]);
 
   // Kedipan mata natural
   useEffect(() => {

@@ -12,8 +12,10 @@ import {
 } from './characters/characterRegistry';
 import { useNpcNeedsAi } from './engine/useNpcNeedsAi';
 import { useNpcLifeRoutine } from './engine/useNpcLifeRoutine';
+import { pickHabitatRoutineForMenu } from './engine/npcActionChains';
 import KitchenStationSvg from './props/KitchenStationSvg';
 import BedStationSvg from './props/BedStationSvg';
+import WorkHobbyStationSvg from './props/WorkHobbyStationSvg';
 import NpcHudPanel from './ui/NpcHudPanel';
 import DuoPartnerNpc from './ui/DuoPartnerNpc';
 import NpcSkitOverlay from './NpcSkitOverlay';
@@ -188,6 +190,10 @@ export default function NpcCompanion() {
     cancelLifeRoutine,
   } = useNpcLifeRoutine({
     getCharacter: () => getCharacterById(characterId),
+    getContext: () => ({
+      activeView: getActiveViewName(),
+      allocationTotal: snapshot?.totalAllocation || 0,
+    }),
     onApplyStep: (step, isFirst) => {
       anchorRef.current = null;
       if (step.charPos) {
@@ -414,17 +420,13 @@ export default function NpcCompanion() {
       const viewName = getActiveViewName();
       const hour = new Date().getHours();
 
-      // 1. Jika mulai lapar (atau di menu Pengeluaran = habitat Dapur saat kenyang < 68) -> Masak & Makan!
-      if (needs.hunger <= 38 || (viewName === 'expenses' && needs.hunger < 68 && cycleCount % 2 === 1)) {
-        if (startLifeRoutine('cook_and_eat')) return;
+      // 1. Habitat 6 Menu & Kebutuhan Hidup Otomatis (Masak-Makan / Tidur / Kerja Laptop / Hobi)
+      if (needs.hunger <= 38 || needs.energy <= 30 || cycleCount % 3 === 0) {
+        const chosenRoutine = pickHabitatRoutineForMenu(viewName, needs, hour);
+        if (startLifeRoutine(chosenRoutine)) return;
       }
 
-      // 2. Jika mengantuk (atau malam >= 22:00 / menu Laporan saat stamina < 62) -> Gelar Kasur & Tidur!
-      if (needs.energy <= 32 || ((hour >= 22 || viewName === 'reports') && needs.energy < 62 && cycleCount % 3 === 0)) {
-        if (startLifeRoutine('sleep_in_bed')) return;
-      }
-
-      // 3. Setiap siklus ke-2 lainnya -> Adegan game interaktif
+      // 2. Setiap siklus genap lainnya -> Adegan game komponen (tarik grafik / dorong / lempar koin)
       if (cycleCount % 2 === 0) {
         const started = runInteractiveSkit(true);
         if (started) return;
@@ -435,7 +437,7 @@ export default function NpcCompanion() {
     }, 16000);
 
     return () => clearInterval(interval);
-  }, [npcMode, bubbleOpen, isHovered, isDodging, skitRunning, routineRunning, needs.hunger, needs.energy, moveToDock, runInteractiveSkit, startLifeRoutine, visitMenuWaypoint]);
+  }, [npcMode, bubbleOpen, isHovered, isDodging, skitRunning, routineRunning, needs, moveToDock, runInteractiveSkit, startLifeRoutine, visitMenuWaypoint]);
 
   // Keep anchored element synced on scroll & resize
   useEffect(() => {
@@ -955,8 +957,14 @@ export default function NpcCompanion() {
         >
           {lifeStation.type === 'kitchen' ? (
             <KitchenStationSvg stage={lifeStation.stage} foodLabel={lifeStation.foodLabel} />
-          ) : (
+          ) : lifeStation.type === 'bed' ? (
             <BedStationSvg characterId={characterId} stage={lifeStation.stage} />
+          ) : (
+            <WorkHobbyStationSvg
+              stationType={lifeStation.type}
+              stage={lifeStation.stage}
+              allocationTotal={lifeStation.allocationTotal}
+            />
           )}
         </div>
       )}
@@ -1029,6 +1037,16 @@ export default function NpcCompanion() {
               setBubbleOpen(false);
               cancelSkit(true);
               startLifeRoutine('sleep_in_bed');
+            }}
+            onStartWorkAtDesk={() => {
+              setBubbleOpen(false);
+              cancelSkit(true);
+              startLifeRoutine('work_at_desk');
+            }}
+            onStartHobby={() => {
+              setBubbleOpen(false);
+              cancelSkit(true);
+              startLifeRoutine('hobby');
             }}
             onCycleEmotion={(nextEm) => {
               setForcedEmotion(nextEm, 6000);

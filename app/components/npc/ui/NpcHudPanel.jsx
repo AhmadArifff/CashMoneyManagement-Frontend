@@ -39,6 +39,8 @@ export default function NpcHudPanel({
   emotionMeta,
   onStartCookAndEat,
   onStartSleepInBed,
+  onStartWorkAtDesk,
+  onStartHobby,
   onCycleEmotion,
   currentMessage,
   statusCaption,
@@ -210,32 +212,52 @@ export default function NpcHudPanel({
         <NeedBar label="Fokus" value={needs.focus} color="#A78BFA" />
       </div>
 
-      {/* Life-Sim Direct Actions: Masak->Makan, Tidur di Kasur, & Ekspresi */}
-      <div className="grid grid-cols-3 gap-1.5">
-        <button
-          type="button"
-          onClick={onStartCookAndEat}
-          className="py-1.5 px-2 rounded-lg text-[10.5px] font-bold transition"
-          style={{ backgroundColor: 'var(--accent-soft-bg)', color: 'var(--accent-soft-fg)', border: '1px solid var(--accent-bg)' }}
-        >
-          Masak &amp; Makan
-        </button>
-        <button
-          type="button"
-          onClick={onStartSleepInBed}
-          className="py-1.5 px-2 rounded-lg text-[10.5px] font-bold transition"
-          style={{ backgroundColor: 'var(--bg-elevated)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }}
-        >
-          Tidur Kasur
-        </button>
-        <button
-          type="button"
-          onClick={handleCycleEmotion}
-          className="py-1.5 px-2 rounded-lg text-[10.5px] font-bold transition"
-          style={{ backgroundColor: 'var(--bg-elevated)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }}
-        >
-          Ekspresi
-        </button>
+      {/* Life-Sim Direct Actions: Masak->Makan, Tidur Kasur, Kerja Laptop, Hobi Unik, & Ekspresi */}
+      <div className="space-y-1.5">
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            onClick={onStartCookAndEat}
+            className="py-1.5 px-2 rounded-lg text-[10.5px] font-bold transition"
+            style={{ backgroundColor: 'var(--accent-soft-bg)', color: 'var(--accent-soft-fg)', border: '1px solid var(--accent-bg)' }}
+          >
+            Masak &amp; Makan
+          </button>
+          <button
+            type="button"
+            onClick={onStartSleepInBed}
+            className="py-1.5 px-2 rounded-lg text-[10.5px] font-bold transition"
+            style={{ backgroundColor: 'var(--bg-elevated)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }}
+          >
+            Tidur di Kasur
+          </button>
+        </div>
+        <div className="grid grid-cols-3 gap-1.5">
+          <button
+            type="button"
+            onClick={onStartWorkAtDesk}
+            className="py-1.5 px-2 rounded-lg text-[10.5px] font-bold transition"
+            style={{ backgroundColor: 'var(--bg-elevated)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }}
+          >
+            Kerja Laptop
+          </button>
+          <button
+            type="button"
+            onClick={onStartHobby}
+            className="py-1.5 px-2 rounded-lg text-[10.5px] font-bold transition"
+            style={{ backgroundColor: 'var(--bg-elevated)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }}
+          >
+            Jalankan Hobi
+          </button>
+          <button
+            type="button"
+            onClick={handleCycleEmotion}
+            className="py-1.5 px-2 rounded-lg text-[10.5px] font-bold transition"
+            style={{ backgroundColor: 'var(--bg-elevated)', color: 'var(--text-primary)', border: '1px solid var(--border-color)' }}
+          >
+            Ekspresi
+          </button>
+        </div>
       </div>
 
       {/* Pesan Keuangan Kontekstual */}
