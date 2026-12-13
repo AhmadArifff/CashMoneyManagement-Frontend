@@ -6,6 +6,7 @@ import {
   getStoredThemeId,
   getThemeById,
   applyTheme,
+  syncThemeToServer,
 } from '../../lib/themeRegistry';
 import ThemeSwitcherModal from './ThemeSwitcherModal';
 
@@ -30,6 +31,7 @@ export default function ThemeTriggerButton() {
   function handleSelectTheme(id) {
     const next = applyTheme(id, { persist: true, emit: true });
     setActiveThemeId(next.id);
+    syncThemeToServer(next.id);
     if (typeof window !== 'undefined' && typeof window.__cashToast === 'function') {
       window.__cashToast(`Tema diganti ke ${next.name}`);
     }

@@ -8,7 +8,7 @@ import { jsPDF } from 'jspdf';
 import LandingPage from './components/LandingPage';
 import CharityView from './components/charity/CharityView';
 import ThemeTriggerButton from './components/theme/ThemeTriggerButton';
-import { getThemeChartTokens, getThemeById, getStoredThemeId } from './lib/themeRegistry';
+import { getThemeChartTokens, getThemeById, getStoredThemeId, applyTheme, isValidThemeId } from './lib/themeRegistry';
 
 Chart.register(...registerables);
 const rawApiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
@@ -631,6 +631,10 @@ export default function Home({ initialView = 'landing' }) {
         this.user = user || null;
         if (user) {
           await this.store.set(this.userKey, JSON.stringify(user));
+          const serverTheme = user?.profile?.theme_id;
+          if (isValidThemeId(serverTheme) && serverTheme !== getStoredThemeId()) {
+            applyTheme(serverTheme, { persist: true, emit: true });
+          }
         } else {
           await this.store.set(this.userKey, '');
         }
@@ -678,6 +682,10 @@ export default function Home({ initialView = 'landing' }) {
           if (!res.ok) return null;
           const json = await res.json();
           this.profile = json?.data ?? json;
+          const serverTheme = this.profile?.profile?.theme_id || this.profile?.theme_id;
+          if (isValidThemeId(serverTheme) && serverTheme !== getStoredThemeId()) {
+            applyTheme(serverTheme, { persist: true, emit: true });
+          }
           return this.profile;
         } catch (err) {
           return null;
@@ -3514,12 +3522,28 @@ export default function Home({ initialView = 'landing' }) {
         const original = btn.innerHTML;
         btn.innerHTML = 'Menyiapkan PDF...';
         btn.disabled = true;
+
+        const pdfMode = document.getElementById('pdfThemeMode')?.value || 'white-paper';
+        const prevThemeId = getStoredThemeId();
+        const prevTheme = getThemeById(prevThemeId);
+        const shouldUseWhitePaper = pdfMode === 'white-paper' && prevTheme.mode === 'dark';
+
         try {
+          if (shouldUseWhitePaper) {
+            applyTheme('swiss-banking', { persist: false, emit: false });
+          }
           this.renderReports();
-          await new Promise((r) => setTimeout(r, 250));
+          await new Promise((r) => setTimeout(r, 280));
+
           const el = document.getElementById('reportContent');
           if (!el) throw new Error('Report content tidak ditemukan');
-          const canvas = await html2canvas(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
+          const bgHex = shouldUseWhitePaper
+            ? '#ffffff'
+            : prevTheme.mode === 'light'
+            ? prevTheme.swatches.surface
+            : prevTheme.swatches.canvas;
+
+          const canvas = await html2canvas(el, { scale: 2, backgroundColor: bgHex, useCORS: true });
           const imgData = canvas.toDataURL('image/png');
           const pdf = new jsPDF('p', 'mm', 'a4');
           const pageWidth = 210;
@@ -3536,12 +3560,17 @@ export default function Home({ initialView = 'landing' }) {
             pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
             heightLeft -= pageHeight;
           }
-        pdf.save(`Laporan-CashMoney-${this.range.start}_${this.range.end}.pdf`);
-          toast('PDF berhasil diunduh');
+          const modeSuffix = shouldUseWhitePaper ? '-KertasPutih' : '';
+          pdf.save(`Laporan-CashMoney-${this.range.start}_${this.range.end}${modeSuffix}.pdf`);
+          toast(shouldUseWhitePaper ? 'PDF Mode Kertas Putih berhasil diunduh' : 'PDF berhasil diunduh');
         } catch (err) {
           console.error(err);
           toast('Gagal membuat PDF', 'err');
         } finally {
+          if (shouldUseWhitePaper) {
+            applyTheme(prevThemeId, { persist: false, emit: false });
+            this.renderReports();
+          }
           btn.innerHTML = original;
           btn.disabled = false;
         }
@@ -4189,10 +4218,21 @@ export default function Home({ initialView = 'landing' }) {
             <h1 className="font-display text-xl font-bold text-white">Laporan Keuangan Rinci</h1>
             <p className="text-[13px] text-slate-400">Ringkasan interaktif untuk periode terpilih — dapat diekspor ke PDF.</p>
           </div>
-          <button id="exportPdfBtn" className="flex items-center gap-2 bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white text-sm font-bold rounded-xl px-4.5 h-10 shadow-lg shadow-rose-600/30 transition">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.3"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
-            Export PDF
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              id="pdfThemeMode"
+              aria-label="Mode warna cetak PDF"
+              defaultValue="white-paper"
+              className="h-10 rounded-xl border border-slate-700/80 bg-slate-800/90 px-3 text-xs font-semibold text-slate-200 focus:border-teal-500 focus:outline-none"
+            >
+              <option value="white-paper">PDF: Kertas Putih (Hemat Tinta)</option>
+              <option value="current-theme">PDF: Ikuti Tema Layar</option>
+            </select>
+            <button id="exportPdfBtn" className="flex items-center gap-2 bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white text-sm font-bold rounded-xl px-4.5 h-10 shadow-lg shadow-rose-600/30 transition">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.3"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+              Export PDF
+            </button>
+          </div>
         </div>
 
         <div id="reportContent" className="bg-slate-900/90 backdrop-blur-md rounded-2xl border border-slate-800 p-5 md:p-7 space-y-6 text-slate-100 shadow-2xl">

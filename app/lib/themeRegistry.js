@@ -343,8 +343,37 @@ export const THEMES = [
 
 export const THEME_MAP = Object.fromEntries(THEMES.map((t) => [t.id, t]));
 
+export function isValidThemeId(id) {
+  return Boolean(typeof id === 'string' && THEME_MAP[id]);
+}
+
 export function getThemeById(id) {
   return THEME_MAP[id] || THEME_MAP[DEFAULT_THEME_ID];
+}
+
+export async function syncThemeToServer(themeId) {
+  if (typeof window === 'undefined' || !isValidThemeId(themeId)) return { synced: false };
+  const token = localStorage.getItem('cashmoney:token');
+  if (!token) return { synced: false };
+
+  const rawApiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api';
+  const apiBase = rawApiUrl.replace(/\/health\/?$/i, '').replace(/\/+$/, '');
+  try {
+    const res = await fetch(`${apiBase}/profile/theme`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ theme_id: themeId }),
+    });
+    if (!res.ok) return { synced: false };
+    const json = await res.json().catch(() => ({}));
+    return json?.data || { synced: true };
+  } catch (_) {
+    return { synced: false };
+  }
 }
 
 export function getStoredThemeId() {
