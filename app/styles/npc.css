@@ -1,5 +1,5 @@
 /* ============================================================================
-   NPC Interactive Companion Animations (60fps GPU-friendly + Reduced Motion)
+   NPC Interactive Companion & Game Skit Animations (60fps + Reduced Motion)
    ============================================================================ */
 
 @keyframes npcBreathe {
@@ -116,6 +116,129 @@
   }
 }
 
+@keyframes npcTugStrain {
+  0%,
+  100% {
+    transform: rotate(-11deg) translateX(0px);
+  }
+  50% {
+    transform: rotate(-15deg) translateX(3px);
+  }
+}
+
+@keyframes npcPushStrain {
+  0%,
+  100% {
+    transform: rotate(10deg) translateX(0px);
+  }
+  50% {
+    transform: rotate(14deg) translateX(3px);
+  }
+}
+
+@keyframes npcPanicShake {
+  0%,
+  100% {
+    transform: translate(0px, 0px) rotate(0deg);
+  }
+  25% {
+    transform: translate(-2.5px, -2px) rotate(-4deg);
+  }
+  50% {
+    transform: translate(2.5px, -1px) rotate(4deg);
+  }
+  75% {
+    transform: translate(-2px, 1px) rotate(-3deg);
+  }
+}
+
+@keyframes npcWrenchSwing {
+  0%,
+  100% {
+    transform: rotate(-28deg);
+  }
+  50% {
+    transform: rotate(22deg);
+  }
+}
+
+@keyframes npcSweatDrop {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.7);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(8px, 10px) scale(1);
+  }
+}
+
+@keyframes npcDizzyOrbit {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes npcElasticLine {
+  0%,
+  100% {
+    stroke-width: 3.5;
+  }
+  50% {
+    stroke-width: 2.5;
+  }
+}
+
+@keyframes npcSnapFlash {
+  0% {
+    opacity: 0.2;
+    transform: scale(0.7);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+  100% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+}
+
+@keyframes npcRepairRing {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.5);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.75);
+  }
+}
+
+@keyframes npcCoinToss {
+  0% {
+    transform: translateY(14px) scale(0.85);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  50% {
+    transform: translateY(-48px) scale(1.12);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(10px) scale(0.95);
+    opacity: 0.9;
+  }
+}
+
 @keyframes npcSparklePop {
   0% {
     opacity: 0;
@@ -179,6 +302,50 @@
   animation: npcClingPeek 2.6s ease-in-out infinite;
 }
 
+.npc-tug-strain {
+  transform-origin: 60px 120px;
+  animation: npcTugStrain 0.45s ease-in-out infinite;
+}
+
+.npc-push-strain {
+  transform-origin: 60px 120px;
+  animation: npcPushStrain 0.48s ease-in-out infinite;
+}
+
+.npc-panic-shake {
+  animation: npcPanicShake 0.24s ease-in-out infinite;
+}
+
+.npc-wrench-swing {
+  transform-origin: 84px 82px;
+  animation: npcWrenchSwing 0.36s ease-in-out infinite;
+}
+
+.npc-sweat {
+  animation: npcSweatDrop 0.85s ease-out infinite;
+}
+
+.npc-dizzy-orbit {
+  transform-origin: 60px 12px;
+  animation: npcDizzyOrbit 1.1s linear infinite;
+}
+
+.npc-elastic-line {
+  animation: npcElasticLine 0.25s ease-in-out infinite;
+}
+
+.npc-snap-flash {
+  animation: npcSnapFlash 0.38s ease-out infinite alternate;
+}
+
+.npc-repair-ring {
+  animation: npcRepairRing 0.75s ease-out infinite;
+}
+
+.npc-coin-toss {
+  animation: npcCoinToss 1.05s cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
+}
+
 .npc-coin-float {
   transform-origin: 99px 70px;
   animation: npcCoinFloat 2.8s ease-in-out infinite;
@@ -210,6 +377,16 @@
   .npc-perch-swing-r,
   .npc-dangle,
   .npc-cling-peek,
+  .npc-tug-strain,
+  .npc-push-strain,
+  .npc-panic-shake,
+  .npc-wrench-swing,
+  .npc-sweat,
+  .npc-dizzy-orbit,
+  .npc-elastic-line,
+  .npc-snap-flash,
+  .npc-repair-ring,
+  .npc-coin-toss,
   .npc-coin-float,
   .npc-arm-wave,
   .npc-hop,
